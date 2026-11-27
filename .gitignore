@@ -1,0 +1,20 @@
+*.iml
+.gradle/
+.kotlin/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.jks
+*.keystore
+/dist/
+
+# Personal reference screenshots (contain real financial data) - never commit
+/image ref/
+# Room schema exports are fine to commit; build outputs are not
+*.apk
+*.aab
