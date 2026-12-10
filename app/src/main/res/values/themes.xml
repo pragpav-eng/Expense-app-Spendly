@@ -1,17 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="splash_bg">#0E1418</color>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <color name="splash_bg">#0E1726</color>
+    <color name="ic_launcher_bg">#0B1115</color>
     <color name="brand_teal">#4FD1C5</color>
 
+    <!-- forceDarkAllowed=false: Pana ships its own light and dark themes. Without this, Android 10+
+         and MIUI's "dark mode for all apps" re-colour Compose text to white while leaving light
+         backgrounds alone (white text on white in the app's Light theme). -->
     <style name="Theme.Spendly" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/splash_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
     </style>
 
     <style name="Theme.Spendly.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_bg</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
         <item name="postSplashScreenTheme">@style/Theme.Spendly</item>
+        <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
     </style>
 </resources>

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -48,8 +50,11 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spendly.app.data.AppData
 import com.spendly.app.data.Repository
@@ -149,6 +154,9 @@ fun txColor(type: TxType): Color = when (type) {
     TxType.TRANSFER -> LocalFinance.current.transfer
 }
 
+/**
+ * Money never gets cut off: it shrinks (down to 60% of its normal size) to fit the space it has.
+ */
 @Composable
 fun MoneyText(
     minor: Long,
@@ -158,14 +166,66 @@ fun MoneyText(
     compact: Boolean = false,
 ) {
     val money = LocalMoney.current
-    Text(
+    val s = style.merge(MoneyStyle)
+    FitText(
         if (compact) money.compact(minor) else money.format(minor),
         modifier = modifier,
-        style = style.merge(MoneyStyle),
+        style = s,
         color = color,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+        minFontSize = s.fontSize.orDefault() * 0.6f,
+        marquee = false,
     )
+}
+
+private fun androidx.compose.ui.unit.TextUnit.orDefault() =
+    if (this == androidx.compose.ui.unit.TextUnit.Unspecified) 14.sp else this
+
+/**
+ * Responsive single-line text used across the app:
+ *  1. shrinks step by step to fit the available width (down to [minFontSize]);
+ *  2. if it still doesn't fit, scrolls sideways a few times (marquee) and then rests on the start.
+ * With [marquee] = false it stops at step 1 and ends with "…" in the extreme case.
+ */
+@Composable
+fun FitText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = androidx.compose.material3.LocalTextStyle.current,
+    color: Color = Color.Unspecified,
+    minFontSize: androidx.compose.ui.unit.TextUnit = 12.sp,
+    marquee: Boolean = true,
+) {
+    val contentColor = androidx.compose.material3.LocalContentColor.current
+    val resolved = if (color != Color.Unspecified) color else if (style.color != Color.Unspecified) style.color else contentColor
+    val maxSize = style.fontSize.orDefault()
+    val min = if (minFontSize > maxSize) maxSize else minFontSize
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val maxW = constraints.maxWidth
+        val fitsAtMin = remember(text, style, maxW, min) {
+            maxW == androidx.compose.ui.unit.Constraints.Infinity ||
+                measurer.measure(text, style.copy(fontSize = min), maxLines = 1, softWrap = false).size.width <= maxW
+        }
+        if (fitsAtMin || !marquee) {
+            androidx.compose.foundation.text.BasicText(
+                text,
+                style = style.copy(color = resolved),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = min, maxFontSize = maxSize, stepSize = 0.5.sp),
+            )
+        } else {
+            androidx.compose.foundation.text.BasicText(
+                text,
+                style = style.copy(color = resolved, fontSize = min),
+                maxLines = 1,
+                softWrap = false,
+                // A few passes, then it rests on the beginning: no endless animation draining the battery.
+                modifier = Modifier.basicMarquee(iterations = 4, initialDelayMillis = 1200, repeatDelayMillis = 2000),
+            )
+        }
+    }
 }
 
 @Composable
@@ -254,6 +314,34 @@ fun TransactionDayGroup(date: java.time.LocalDate, txs: List<Transaction>, data:
 /** Groups (already sorted) transactions by calendar day. */
 fun groupByDay(txs: List<Transaction>): List<Pair<java.time.LocalDate, List<Transaction>>> =
     txs.groupBy { it.timestamp.toLocalDate() }.toList()
+
+/**
+ * Bottom action bar used on detail pages (person, place, category, label, calendar day):
+ * a wide primary "add" button plus a compact secondary one, e.g. "Gave" / "Got back".
+ */
+@Composable
+fun ContextAddBar(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector = androidx.compose.material.icons.Icons.Rounded.Add,
+    /** false when the parent Scaffold already pads for the system navigation bar. */
+    padNavBar: Boolean = true,
+) {
+    val cs = MaterialTheme.colorScheme
+    Box(
+        modifier.fillMaxWidth()
+            .then(if (padNavBar) Modifier.navigationBarsPadding() else Modifier)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Surface(onClick = onClick, shape = RoundedCornerShape(20.dp), color = cs.secondary, shadowElevation = 6.dp, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+            Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, null, tint = cs.onSecondary)
+                Text("  $label", style = MaterialTheme.typography.titleSmall, color = cs.onSecondary, maxLines = 1)
+            }
+        }
+    }
+}
 
 @Composable
 fun Tag(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {

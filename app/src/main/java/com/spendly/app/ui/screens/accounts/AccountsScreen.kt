@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.spendly.app.data.Account
 import com.spendly.app.data.AppData
@@ -69,7 +70,7 @@ fun AccountsScreen(nav: NavController, openProfile: () -> Unit) {
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Wallets", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                    com.spendly.app.ui.components.FitText("Wallets", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f), minFontSize = 18.sp)
                     Surface(onClick = { nav.navigate(AccountEditRoute()) }, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer) {
                         Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.AddCard, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -146,8 +147,8 @@ fun AccountCard(acc: Account, data: AppData, compactChart: Boolean = false, onCl
                     )
                 }
                 Spacer(Modifier.height(14.dp))
-                Text(acc.name, style = MaterialTheme.typography.titleMedium, color = onCard.copy(alpha = 0.9f))
-                Text(money.format(bal), style = MaterialTheme.typography.headlineMedium.merge(MoneyStyle), color = onCard)
+                com.spendly.app.ui.components.FitText(acc.name, style = MaterialTheme.typography.titleMedium, color = onCard.copy(alpha = 0.9f), minFontSize = 12.sp)
+                com.spendly.app.ui.components.FitText(money.format(bal), style = MaterialTheme.typography.headlineMedium.merge(MoneyStyle), color = onCard, minFontSize = 18.sp, marquee = false)
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.width(130.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

@@ -18,3 +18,6 @@
 # Room schema exports are fine to commit; build outputs are not
 *.apk
 *.aab
+
+# Signing secrets - never commit
+keystore.properties

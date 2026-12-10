@@ -79,7 +79,8 @@ fun LineChart(
         if (all.isEmpty() || xCount < 2) return@Canvas
         var min = minOf(all.min(), 0L)
         var max = maxOf(all.max(), 0L)
-        if (min == max) { max += 100; min -= 100 }
+        // Flat / empty data: use a ±₹1,000 range so the axis reads sensibly (not "₹0.6, ₹1.2").
+        if (min == max) { max += 1_000_00; min -= 1_000_00 }
         val pad = (max - min) * 0.1
         val lo = min - pad
         val hi = max + pad
@@ -173,38 +174,45 @@ fun CalendarHeatmap(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (c in 0 until 7) {
                     val day = r * 7 + c - offset + 1
-                    Box(Modifier.weight(1f).let { if (cell != null) it.height(cell) else it.aspectRatio(0.9f) }) {
+                    // Each day is ONE circle with its number centred inside. Spend sets the fill colour,
+                    // today gets a ring around that same circle, selection a soft halo. Everything shares one centre.
+                    Box(Modifier.weight(1f).let { if (cell != null) it.height(cell) else it.aspectRatio(1f) }, contentAlignment = Alignment.Center) {
                         if (day in 1..days) {
                             val v = values[day] ?: 0L
                             val level = if (v == 0L) 0f else (v.toFloat() / max)
                             val date = month.atDay(day)
                             val future = date.isAfter(today)
                             val isToday = date == today
-                            // Spendly style: a dot whose size AND colour grow with spend, day number beneath.
-                            val dotScale = if (v == 0L) 0.28f else 0.42f + 0.5f * level
-                            val dotColor = if (v == 0L) cs.outlineVariant else heatColor(level)
-                            Column(
+                            val isSelected = selected == day
+                            val fill = when {
+                                future -> Color.Transparent
+                                v == 0L -> cs.surfaceContainerHighest.copy(alpha = 0.6f)
+                                else -> heatColor(level)
+                            }
+                            val ring = cs.primary
+                            val halo = cs.onSurface.copy(alpha = 0.12f)
+                            Box(
                                 Modifier
                                     .matchParentSize()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (selected == day) cs.surfaceContainerHighest else Color.Transparent)
-                                    .then(if (isToday) Modifier.border(1.5.dp, cs.primary, RoundedCornerShape(14.dp)) else Modifier)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
                                     .then(if (onDay != null) Modifier.clickable { onDay(day) } else Modifier),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
+                                contentAlignment = Alignment.Center,
                             ) {
-                                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    if (!future) {
-                                        Canvas(Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)) {
-                                            drawCircle(dotColor, radius = size.minDimension / 2 * dotScale)
-                                        }
-                                    }
+                                Canvas(Modifier.matchParentSize()) {
+                                    val r = size.minDimension / 2
+                                    if (isSelected) drawCircle(halo, radius = r)
+                                    drawCircle(fill, radius = r * 0.78f)
+                                    if (isToday) drawCircle(ring, radius = r * 0.92f, style = Stroke(width = 2.dp.toPx()))
                                 }
                                 Text(
                                     "$day",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.Medium),
-                                    color = if (future) cs.onSurfaceVariant.copy(alpha = 0.4f) else if (isToday) cs.primary else cs.onSurfaceVariant,
-                                    modifier = Modifier.padding(bottom = 2.dp),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.Medium),
+                                    color = when {
+                                        future -> cs.onSurfaceVariant.copy(alpha = 0.45f)
+                                        level > 0.55f -> Color(0xFF0B1115) // dark text on bright lime/teal
+                                        isToday -> cs.primary
+                                        else -> cs.onSurface
+                                    },
                                 )
                             }
                         }
@@ -215,8 +223,8 @@ fun CalendarHeatmap(
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             Text("Less ", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
             listOf(0f, 0.25f, 0.5f, 0.75f, 1f).forEach { l ->
-                val c = if (l == 0f) cs.outlineVariant else heatColor(l)
-                Canvas(Modifier.size(14.dp)) { drawCircle(c, radius = size.minDimension / 2 * (if (l == 0f) 0.4f else 0.45f + 0.5f * l)) }
+                val c = if (l == 0f) cs.surfaceContainerHighest else heatColor(l)
+                Canvas(Modifier.size(16.dp).padding(1.dp)) { drawCircle(c) }
             }
             Text(" More", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
         }

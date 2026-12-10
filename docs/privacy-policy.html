@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pana Privacy Policy</title>
+<style>
+  :root { --bg:#F3F7F6; --fg:#111A1F; --muted:#52625F; --accent:#0F766E; --card:#FFFFFF; --line:#D3DEDC; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0B1115; --fg:#E3ECEA; --muted:#94A9A6; --accent:#4FD1C5; --card:#152026; --line:#223139; } }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.9rem; margin: 0 0 4px; }
+  h2 { font-size: 1.2rem; margin: 32px 0 8px; color: var(--accent); }
+  .meta { color: var(--muted); margin: 0 0 24px; }
+  .summary { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 12px; overflow: hidden; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  em { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Privacy Policy — Pana: Expense Tracker</h1>
+  <p class="meta">Effective date: 10 December 2026</p>
+
+  <p class="summary">Pana is a personal expense tracker. <strong>Everything you enter stays on your phone.
+  We don't collect, receive, store, sell or share any of your data.</strong></p>
+
+  <h2>1. What the app stores, and where</h2>
+  <p>Everything you enter — accounts, transactions, amounts, categories, notes, budgets, goals, people, places, settings and any photo or PDF you attach — is stored <strong>only on your device</strong>, inside the app's private storage.</p>
+  <ul>
+    <li>The database is <strong>encrypted (AES-256)</strong>. Its key is generated on your phone and protected by the phone's secure hardware (Android Keystore).</li>
+    <li>The app <strong>has no internet permission</strong>. It cannot send anything to us or to anyone else, and it contains no analytics, advertising or tracking code.</li>
+    <li>We (the developer) <strong>have no servers and no access</strong> to your data. We can't see it, recover it or delete it for you.</li>
+  </ul>
+
+  <h2>2. Information you choose to bring in</h2>
+  <ul>
+    <li><strong>Shared messages.</strong> If you use Android's Share menu to send a message (for example a bank SMS) to Pana, the app reads only that shared text, on your phone, to pre-fill a transaction. The message text itself is not saved — only the details you confirm (such as amount, type and merchant).</li>
+    <li><strong>Bank statements.</strong> If you import a CSV statement, the file is read on your phone to create transactions. The file isn't copied or kept by the app.</li>
+    <li><strong>Attachments.</strong> Photos or PDFs you attach are copied into the app's private storage on your phone.</li>
+  </ul>
+
+  <h2>3. Information you choose to take out</h2>
+  <p>Data only leaves the app when <strong>you</strong> do it:</p>
+  <ul>
+    <li><strong>Export (CSV)</strong> — creates a file and opens Android's share sheet; you decide where it goes.</li>
+    <li><strong>Backup</strong> — creates a file <strong>encrypted with a password you choose</strong> (AES-256-GCM). Without that password the file can't be read, including by us.</li>
+  </ul>
+  <p>Once a file leaves the app, it's handled by whatever app or service you send it to (for example Google Drive or email), under their own privacy policies.</p>
+
+  <h2>4. Permissions</h2>
+  <table>
+    <tr><th>Permission</th><th>Why</th></tr>
+    <tr><td>Biometric / fingerprint</td><td>Optional app lock. Your fingerprint or face is checked by Android; the app never receives it.</td></tr>
+    <tr><td>Run at startup, keep awake</td><td>Lets the app add your scheduled recurring transactions on time.</td></tr>
+  </table>
+  <p>The Google Play version of Pana <strong>does not request SMS, contacts, location, camera, microphone or internet</strong> permissions.</p>
+  <p><em>Pana+ (the separate APK distributed outside Google Play) can, if you switch it on, read bank SMS to suggest transactions. This happens only on your phone, only for messages from bank sender IDs, and the message text is never stored. It stays off until you enable it.</em></p>
+
+  <h2>5. Security</h2>
+  <p>Your data is encrypted on the device, the app can be locked with your fingerprint or PIN, screenshots of the app are blocked by default, and Android's automatic cloud/ADB backup is disabled for the app so your data isn't copied elsewhere without your knowledge.</p>
+
+  <h2>6. Deleting your data</h2>
+  <p>Uninstalling the app, or using <em>Settings → Apps → Pana → Clear storage</em>, permanently deletes all of its data from your phone. Backup or export files you created yourself are not affected; delete them wherever you saved them.</p>
+
+  <h2>7. Children</h2>
+  <p>Pana is a personal finance app intended for adults and isn't directed at children under 13. It does not knowingly collect information from anyone, including children.</p>
+
+  <h2>8. Changes to this policy</h2>
+  <p>If this policy changes, the new version will be published at this address with a new effective date. Because the app has no internet access, it can't collect data even if a future policy were to allow it without an app update you choose to install.</p>
+
+  <h2>9. Contact</h2>
+  <p>Questions about this policy: <strong>[your support email]</strong></p>
+</main>
+</body>
+</html>

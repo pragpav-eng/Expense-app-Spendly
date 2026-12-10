@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.spendly.app.data.AppData
 import com.spendly.app.data.DebtType
@@ -156,7 +157,7 @@ private fun Tile(card: HomeCard, nav: NavController, modifier: Modifier, height:
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconBadge(homeCardIcon(card), a, 34.dp, 11.dp)
                 Spacer(Modifier.width(10.dp))
-                Text(card.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                com.spendly.app.ui.components.FitText(card.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), minFontSize = 11.sp)
                 Icon(Icons.Rounded.NorthEast, null, Modifier.size(16.dp), tint = cs.onSurfaceVariant)
             }
             content(a)
@@ -261,11 +262,18 @@ fun WideTile(card: HomeCard, data: AppData, nav: NavController) {
     val ym = YearMonth.now()
     val today = LocalDate.now()
     when (card) {
-        HomeCard.SPENDING_HABITS -> Tile(card, nav, Modifier.fillMaxWidth(), 150) { _ ->
+        HomeCard.SPENDING_HABITS -> Tile(card, nav, Modifier.fillMaxWidth(), 150) { a ->
             val score = remember(data) { Stats.spendingScore(data) }
             val streak = remember(data.transactions) { Stats.daysUnderAverage(data.transactions) }
             val c = if (score >= 60) fin.income else if (score >= 35) fin.warn else fin.expense
+            val hasActivity = remember(data.transactions) { Stats.countable(Stats.inMonth(data.transactions, ym)).isNotEmpty() }
             Spacer(Modifier.weight(1f))
+            // No data yet: don't judge an empty month ("Spending running hot" with ₹0 spent was wrong).
+            if (!hasActivity) {
+                Text("No score yet", style = MaterialTheme.typography.titleMedium)
+                Text("Add a few transactions this month to see your spending score.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                return@Tile
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ScoreRing(score, c, Modifier.size(72.dp))
                 Spacer(Modifier.width(16.dp))
@@ -276,7 +284,10 @@ fun WideTile(card: HomeCard, data: AppData, nav: NavController) {
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.LocalFireDepartment, null, Modifier.size(16.dp), tint = fin.warn)
-                        Text(" $streak-day streak under your daily average", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                        Text(
+                            if (streak > 0) " $streak-day streak under your daily average" else " Spend below your daily average to start a streak",
+                            style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                        )
                     }
                 }
             }

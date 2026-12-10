@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pana+ (side-loaded APK) only: automatic bank-SMS detection. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Opt-in, requested at runtime only when the user enables SMS auto-detect. -->
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+
+    <application>
+        <!-- Only the system telephony stack (holding BROADCAST_SMS) can deliver to this receiver. -->
+        <receiver
+            android:name=".sms.SmsReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter android:priority="999">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

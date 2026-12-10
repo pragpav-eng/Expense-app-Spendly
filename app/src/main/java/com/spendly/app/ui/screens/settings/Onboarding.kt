@@ -55,11 +55,8 @@ fun OnboardingScreen() {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Spacer(Modifier.height(24.dp))
-        Box(
-            Modifier.size(72.dp).clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(cs.primary, fin.income))),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.Wallet, null, Modifier.size(36.dp), tint = cs.onPrimary) }
-        Text("Welcome to Spendly", style = MaterialTheme.typography.displaySmall)
+        PanaLogo(80.dp)
+        Text("Welcome to Pana", style = MaterialTheme.typography.displaySmall)
         Text("Track every rupee, privately.", style = MaterialTheme.typography.titleMedium, color = cs.onSurfaceVariant)
         Feature(Icons.Rounded.Lock, "Encrypted on your phone", "AES-256 encrypted database with a hardware-backed key")
         Feature(Icons.Rounded.WifiOff, "100% offline", "No internet permission. No accounts. No tracking.")
@@ -75,6 +72,16 @@ fun OnboardingScreen() {
             shape = RoundedCornerShape(29.dp),
         ) { Text("Get started", style = MaterialTheme.typography.titleMedium) }
     }
+}
+
+/** The Pana app icon (punch-marked coin tile), as used on onboarding and the lock screen. */
+@Composable
+fun PanaLogo(size: androidx.compose.ui.unit.Dp) {
+    androidx.compose.foundation.Image(
+        painter = androidx.compose.ui.res.painterResource(com.spendly.app.R.drawable.pana_logo),
+        contentDescription = "Pana",
+        modifier = Modifier.size(size).clip(RoundedCornerShape(size * 0.26f)),
+    )
 }
 
 @Composable
@@ -98,11 +105,15 @@ fun LockScreen(error: String?, onUnlock: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(Modifier.size(88.dp).clip(RoundedCornerShape(30.dp)).background(cs.primaryContainer), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Lock, null, Modifier.size(40.dp), tint = cs.onPrimaryContainer)
+        Box {
+            PanaLogo(96.dp)
+            Box(
+                Modifier.size(34.dp).align(Alignment.BottomEnd).clip(androidx.compose.foundation.shape.CircleShape).background(cs.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Rounded.Lock, null, Modifier.size(18.dp), tint = cs.onPrimaryContainer) }
         }
         Spacer(Modifier.height(20.dp))
-        Text("Spendly is locked", style = MaterialTheme.typography.headlineSmall)
+        Text("Pana is locked", style = MaterialTheme.typography.headlineSmall)
         Text("Your data is encrypted", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
         error?.let { Text(it, color = cs.error, modifier = Modifier.padding(top = 12.dp)) }
         Spacer(Modifier.height(28.dp))

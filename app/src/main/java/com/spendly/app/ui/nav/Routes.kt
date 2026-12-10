@@ -25,6 +25,13 @@ data class TxEditRoute(
     val accountId: Long = 0,
     val debtId: Long = 0,
     val loanId: Long = 0,
+    // Context pre-fills (0 = none), e.g. when adding from a person / place / category page
+    val personId: Long = 0,
+    val placeId: Long = 0,
+    val categoryId: Long = 0,
+    val labelId: Long = 0,
+    /** LocalDate.toEpochDay(), or Long.MIN_VALUE for today. */
+    val epochDay: Long = Long.MIN_VALUE,
 )
 
 @Serializable data class AccountDetailRoute(val id: Long)
@@ -36,6 +43,7 @@ data class TxEditRoute(
 @Serializable object TrendRoute
 @Serializable object AnalyticsRoute
 @Serializable object SmsInboxRoute
+@Serializable object ImportRoute
 
 /** Generic CRUD screens for the overview card entities. */
 @Serializable data class ManageRoute(val kind: String)

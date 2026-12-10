@@ -42,6 +42,8 @@ class SmsReceiver : BroadcastReceiver() {
                     val id = app.container.dao.insertPendingSmsIfNew(parsed)
                     if (id > 0) notify(context, parsed.type == com.spendly.app.data.TxType.EXPENSE)
                 }
+            } catch (e: Exception) {
+                android.util.Log.w("Pana", "SMS handling failed", e) // never crash on an incoming SMS
             } finally {
                 pending.finish()
             }
@@ -60,13 +62,13 @@ class SmsReceiver : BroadcastReceiver() {
         )
         // PRIVACY: no amounts or merchant in the notification; hidden on the lock screen.
         val n = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(if (expense) "New expense detected" else "New income detected")
-            .setContentText("Tap to review and add it in Spendly")
+            .setContentText("Tap to review and add it in Pana")
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(
-                NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_launcher_foreground)
-                    .setContentTitle("Spendly").setContentText("New transaction detected").build(),
+                NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle("Pana").setContentText("New transaction detected").build(),
             )
             .setContentIntent(open)
             .setAutoCancel(true)

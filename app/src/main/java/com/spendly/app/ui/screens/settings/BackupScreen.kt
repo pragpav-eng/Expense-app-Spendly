@@ -59,11 +59,13 @@ import java.time.LocalDate
 fun BackupScreen(nav: NavController) {
     val repo = LocalRepo.current
     val data = appData()
+    val settings = com.spendly.app.ui.components.appSettings()
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var mode by remember { mutableStateOf<String?>(null) } // "backup" | "restore"
     var target by remember { mutableStateOf<Uri?>(null) }
+    var confirmRestore by remember { mutableStateOf(false) }
 
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) { target = uri; mode = "backup" }
@@ -82,6 +84,7 @@ fun BackupScreen(nav: NavController) {
                     if (m == "backup") {
                         val enc = BackupCrypto.encrypt(repo.exportBackupJson(), password)
                         ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(enc) }
+                        repo.prefs.setLastBackup(System.currentTimeMillis())
                         "Encrypted backup saved"
                     } else {
                         val bytes = ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
@@ -103,25 +106,55 @@ fun BackupScreen(nav: NavController) {
                     Icon(Icons.Rounded.Lock, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        "Backups are encrypted with your password (AES-256-GCM). Keep the file in Drive, email or a PC – without the password it can't be read. We can't recover a forgotten password.",
+                        "Backups are encrypted with your password (AES-256-GCM). Keep the file in Drive, email or a PC – without the password it can't be read. We can't recover a forgotten password. Photo / PDF attachments are not included.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                 }
             }
-            Action(Icons.Rounded.CloudUpload, "Create encrypted backup", "${data.transactions.size} transactions, ${data.accounts.size} accounts") {
-                create.launch("spendly-${LocalDate.now()}.spendly")
+            val last = settings.lastBackupAt
+            val lastText = if (last == 0L) "Never backed up" else "Last backup: " + java.time.Instant.ofEpochMilli(last).atZone(java.time.ZoneId.systemDefault()).toLocalDate().let { com.spendly.app.ui.components.dayLabel(it) }
+            Action(Icons.Rounded.CloudUpload, "Create encrypted backup", "${data.transactions.size} transactions, ${data.accounts.size} accounts · $lastText") {
+                create.launch("pana-${LocalDate.now()}.pana")
             }
             Action(Icons.Rounded.Restore, "Restore from backup", "Replaces all current data") {
-                open.launch(arrayOf("*/*"))
+                // Never wipe data without a clear warning first.
+                if (data.transactions.isEmpty() && data.accounts.size <= 2) open.launch(arrayOf("*/*")) else confirmRestore = true
             }
             Action(Icons.Rounded.TableView, "Export CSV", "Open in Excel / Google Sheets") {
-                Export.share(ctx, "spendly-all.csv", Export.csv(data.transactions, data))
+                Export.share(ctx, "pana-all.csv", Export.csv(data.transactions, data))
             }
             if (busy) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator() }
         }
     }
 
     if (mode != null) PasswordDialog(confirm = mode == "backup", onDismiss = { mode = null }) { run(it) }
+
+    if (confirmRestore) {
+        AlertDialog(
+            onDismissRequest = { confirmRestore = false },
+            icon = { Icon(Icons.Rounded.Restore, null) },
+            title = { Text("Replace all current data?") },
+            text = {
+                Text(
+                    "Restoring replaces everything in Pana with the contents of the backup file.\n\n" +
+                        "You currently have ${data.transactions.size} transactions in ${data.accounts.size} accounts. " +
+                        "Anything added after the backup was made will be lost.\n\n" +
+                        "Tip: back up your current data first, so you can always undo.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmRestore = false; open.launch(arrayOf("*/*")) }) {
+                    Text("Restore anyway", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { confirmRestore = false; create.launch("pana-${LocalDate.now()}-before-restore.pana") }) { Text("Back up first") }
+                    TextButton(onClick = { confirmRestore = false }) { Text("Cancel") }
+                }
+            },
+        )
+    }
 }
 
 @Composable

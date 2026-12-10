@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Spendly"
+rootProject.name = "Pana"
 include(":app")

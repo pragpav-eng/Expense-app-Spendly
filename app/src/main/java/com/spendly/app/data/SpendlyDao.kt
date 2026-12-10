@@ -51,6 +51,7 @@ interface SpendlyDao {
     @Query("SELECT * FROM pending_sms") suspend fun allPendingSms(): List<PendingSms>
     @Query("SELECT * FROM recurring WHERE active = 1 AND nextAt <= :now") suspend fun dueRecurring(now: Long): List<Recurring>
     @Query("SELECT * FROM pending_sms WHERE id = :id") suspend fun pendingSmsById(id: Long): PendingSms?
+    @Query("SELECT * FROM pending_sms WHERE fingerprint = :fp LIMIT 1") suspend fun pendingSmsByFingerprint(fp: String): PendingSms?
     @Query("SELECT * FROM transactions WHERE id = :id") suspend fun transaction(id: Long): Transaction?
     @Query("SELECT labelId FROM tx_labels WHERE txId = :txId") suspend fun labelIdsFor(txId: Long): List<Long>
 

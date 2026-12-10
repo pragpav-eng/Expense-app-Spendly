@@ -141,7 +141,7 @@ fun AccountDetailScreen(nav: NavController, id: Long) {
                 if (txs.isEmpty()) item { Text("No transactions in this account yet", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)) }
             }
 
-            Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp), horizontalAlignment = Alignment.End) {
+            Column(Modifier.align(Alignment.BottomCenter).padding(16.dp), horizontalAlignment = Alignment.End) {
                 ExtendedFloatingActionButton(
                     onClick = { nav.navigate(TxEditRoute(accountId = id)) },
                     icon = { Icon(Icons.Rounded.Add, null) }, text = { Text("Add") },

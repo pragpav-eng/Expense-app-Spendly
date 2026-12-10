@@ -19,7 +19,7 @@ object AppLock {
     fun canAuthenticate(context: Context): Boolean =
         BiometricManager.from(context).canAuthenticate(authenticators) == BiometricManager.BIOMETRIC_SUCCESS
 
-    fun authenticate(activity: FragmentActivity, title: String = "Unlock Spendly", onResult: (Boolean, String?) -> Unit) {
+    fun authenticate(activity: FragmentActivity, title: String = "Unlock Pana", onResult: (Boolean, String?) -> Unit) {
         val prompt = BiometricPrompt(
             activity,
             ContextCompat.getMainExecutor(activity),

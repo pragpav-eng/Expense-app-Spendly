@@ -54,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.spendly.app.data.Stats
 import com.spendly.app.data.TxType
@@ -62,6 +63,7 @@ import com.spendly.app.ui.components.EmptyState
 import com.spendly.app.ui.components.SelectChip
 import com.spendly.app.ui.components.SpendlyCard
 import com.spendly.app.ui.components.StatPair
+import com.spendly.app.ui.components.ContextAddBar
 import com.spendly.app.ui.components.TransactionDayGroup
 import com.spendly.app.ui.components.TransactionRow
 import com.spendly.app.ui.components.groupByDay
@@ -143,12 +145,20 @@ fun SearchScreen(nav: NavController, route: SearchRoute, openProfile: () -> Unit
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item {
+            // Detail pages (a person, place, category…): a simple title bar — no search box or filter.
+            if (subScreen) item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (subScreen) IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                    IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                    com.spendly.app.ui.components.FitText(route.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).padding(start = 4.dp), minFontSize = 16.sp)
+                    IconButton(onClick = {
+                        Export.share(ctx, "pana-transactions.csv", Export.csv(results, data))
+                    }) { Icon(Icons.Rounded.IosShare, "Export CSV") }
+                }
+            } else item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         query, { query = it },
-                        placeholder = { Text(if (subScreen) "Search in ${route.title}" else "Search") },
+                        placeholder = { Text("Search", maxLines = 1) },
                         leadingIcon = { Icon(Icons.Rounded.Search, null) },
                         trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, "Clear") } },
                         singleLine = true,
@@ -169,9 +179,9 @@ fun SearchScreen(nav: NavController, route: SearchRoute, openProfile: () -> Unit
                         }
                     }
                     IconButton(onClick = {
-                        Export.share(ctx, "spendly-transactions.csv", Export.csv(results, data))
+                        Export.share(ctx, "pana-transactions.csv", Export.csv(results, data))
                     }) { Icon(Icons.Rounded.IosShare, "Export CSV") }
-                    if (!subScreen) Avatar(settings.userName, openProfile)
+                    Avatar(settings.userName, openProfile)
                 }
             }
             item {
@@ -206,13 +216,19 @@ fun SearchScreen(nav: NavController, route: SearchRoute, openProfile: () -> Unit
             }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
-                    Text(if (subScreen) route.title else "${results.size} transactions", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    Text("${results.size} transactions", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     Surface(onClick = { sort = Sort.entries[(sort.ordinal + 1) % Sort.entries.size] }, shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
                         Text(sort.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                     }
                 }
             }
-            if (results.isEmpty()) item { EmptyState(Icons.Rounded.SearchOff, "No transactions found", "Try a different search or filter") }
+            if (results.isEmpty()) item {
+                if (subScreen && query.isBlank() && activeFilters == 0) {
+                    EmptyState(Icons.Rounded.SearchOff, "No transactions yet", "Tap “Add expense” below to add the first one")
+                } else {
+                    EmptyState(Icons.Rounded.SearchOff, "No transactions found", "Try a different search or filter")
+                }
+            }
             if (sort == Sort.NEW || sort == Sort.OLD) {
                 groupByDay(results).forEach { (day, list) ->
                     item(key = "d$day") { TransactionDayGroup(day, list, data) { nav.navigate(TxEditRoute(id = it.id)) } }
@@ -226,6 +242,22 @@ fun SearchScreen(nav: NavController, route: SearchRoute, openProfile: () -> Unit
             }
         }
 
+        // Detail pages get a context-aware "add" bar so new entries are pre-linked.
+        if (subScreen) {
+            fun add(type: String) = nav.navigate(
+                TxEditRoute(
+                    type = type, personId = route.personId, placeId = route.placeId,
+                    categoryId = route.categoryId, labelId = route.labelId, accountId = route.accountId,
+                ),
+            )
+            // One button; the form's Expense/Income switch covers repayments ("got back").
+            val catIsIncome = route.categoryId > 0 && data.categoryById[route.categoryId]?.type == TxType.INCOME
+            ContextAddBar(
+                if (catIsIncome) "Add income" else "Add expense",
+                { add(if (catIsIncome) "INCOME" else "EXPENSE") },
+                Modifier.align(Alignment.BottomCenter),
+            )
+        }
     }
 
     if (showFilter) {

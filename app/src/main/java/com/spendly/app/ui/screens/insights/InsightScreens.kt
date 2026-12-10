@@ -65,7 +65,15 @@ fun CalendarScreen(nav: NavController) {
     val dayTx = remember(data.transactions, ym, day) {
         day?.let { d -> data.transactions.filter { it.timestamp.toLocalDate() == ym.atDay(d.coerceAtMost(ym.lengthOfMonth())) } }.orEmpty()
     }
-    ScreenScaffold("Calendar heatmap", { nav.popBackStack() }) { pad ->
+    ScreenScaffold("Calendar heatmap", { nav.popBackStack() }, bottomBar = {
+        day?.let { d ->
+            val epoch = ym.atDay(d.coerceAtMost(ym.lengthOfMonth())).toEpochDay()
+            com.spendly.app.ui.components.ContextAddBar(
+                "Add expense on ${ym.month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }} $d",
+                { nav.navigate(TxEditRoute(type = "EXPENSE", epochDay = epoch)) },
+            )
+        }
+    }) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 SpendlyCard {

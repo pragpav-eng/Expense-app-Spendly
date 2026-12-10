@@ -32,6 +32,8 @@ import androidx.compose.material.icons.rounded.ScreenLockPortrait
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Upload
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -64,6 +66,7 @@ import com.spendly.app.ui.components.appSettings
 import com.spendly.app.ui.nav.Kinds
 import com.spendly.app.ui.nav.ManageRoute
 import com.spendly.app.ui.nav.SmsInboxRoute
+import com.spendly.app.ui.nav.ImportRoute
 import com.spendly.app.ui.screens.transaction.ChipFlow
 import com.spendly.app.ui.theme.LocalFinance
 import com.spendly.app.util.SupportedCurrencies
@@ -127,19 +130,40 @@ fun SettingsScreen(nav: NavController) {
                         Check("No internet permission – data never leaves this phone")
                         Check("Cloud / ADB backups disabled")
                         Check("Backups are password-encrypted (AES-GCM, PBKDF2)")
-                        Check("SMS text is never stored – only amount & account digits")
+                        Check(if (com.spendly.app.BuildConfig.SMS_AUTO_DETECT) "SMS text is never stored – only amount & account digits" else "No SMS permission – only messages you choose to share are read")
                     }
                 }
             }
 
-            item { Group("SMS auto-detect") }
+            item { Group("Add transactions faster") }
+            item { Nav(Icons.Rounded.Upload, "Import bank statement", "CSV from your bank's net banking") { nav.navigate(ImportRoute) } }
             item {
-                Toggle(Icons.Rounded.Sms, "Detect bank SMS", "Parses debit/credit alerts on-device. You confirm each one.", s.smsEnabled) { on ->
-                    if (on) dialog = "sms" else repo.settings { setSmsEnabled(false) }
+                Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp)) {
+                        Icon(Icons.Rounded.Share, null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(16.dp))
+                        Column {
+                            Text("Share to Pana", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "In Messages, long-press a bank or UPI SMS → Share → \"Add to Pana\". The amount, type and merchant are filled in for you.",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
-            if (s.smsEnabled) {
-                item { Nav(Icons.Rounded.Sync, if (scanning) "Scanning…" else "Scan inbox now", "Look at the last 30 days of bank SMS") { if (!scanning) scan() } }
+            // Automatic SMS detection exists only in the Pana+ APK (Play's SMS policy).
+            if (com.spendly.app.BuildConfig.SMS_AUTO_DETECT) {
+                item {
+                    Toggle(Icons.Rounded.Sms, "Detect bank SMS automatically", "Parses debit/credit alerts on-device. You confirm each one.", s.smsEnabled) { on ->
+                        if (on) dialog = "sms" else repo.settings { setSmsEnabled(false) }
+                    }
+                }
+                if (s.smsEnabled) {
+                    item { Nav(Icons.Rounded.Sync, if (scanning) "Scanning…" else "Scan inbox now", "Look at the last 30 days of bank SMS") { if (!scanning) scan() } }
+                }
+            }
+            if (data.pendingSms.isNotEmpty() || s.smsEnabled) {
                 item { Nav(Icons.Rounded.Inbox, "Review detected", "${data.pendingSms.size} waiting") { nav.navigate(SmsInboxRoute) } }
             }
 
@@ -153,7 +177,7 @@ fun SettingsScreen(nav: NavController) {
 
             item {
                 Text(
-                    "Spendly 1.0.0 · Offline-first · Made with Jetpack Compose",
+                    "Pana 1.0.0 · Offline-first · Made with Jetpack Compose",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 24.dp).fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
@@ -181,7 +205,7 @@ fun SettingsScreen(nav: NavController) {
             title = { Text("Allow SMS access?") },
             text = {
                 Text(
-                    "Spendly reads bank & UPI alerts to suggest transactions.\n\n" +
+                    "Pana reads bank & UPI alerts to suggest transactions.\n\n" +
                         "• Processing happens only on this phone – the app has no internet access.\n" +
                         "• Only messages from bank sender IDs are parsed; personal chats and OTPs are ignored.\n" +
                         "• The SMS text is never saved – only amount, type, merchant and last 4 digits.\n" +

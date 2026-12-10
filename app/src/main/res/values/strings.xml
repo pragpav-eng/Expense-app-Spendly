@@ -1,3 +1,4 @@
 <resources>
-    <string name="app_name">Spendly</string>
+    <string name="app_name">Pana</string>
+    <string name="share_label">Add to Pana</string>
 </resources>

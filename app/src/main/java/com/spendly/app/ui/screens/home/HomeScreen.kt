@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Sms
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.spendly.app.data.AppData
 import com.spendly.app.data.HomeSection
@@ -123,7 +125,7 @@ fun HomeScreen(nav: NavController, openProfile: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(greeting(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(settings.userName.ifBlank { "there" }, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    com.spendly.app.ui.components.FitText(settings.userName.ifBlank { "there" }, style = MaterialTheme.typography.titleLarge, minFontSize = 14.sp)
                 }
                 if (data.pendingSms.isNotEmpty()) {
                     Surface(onClick = { nav.navigate(SmsInboxRoute) }, shape = CircleShape, color = MaterialTheme.colorScheme.secondary) {
@@ -148,6 +150,29 @@ fun HomeScreen(nav: NavController, openProfile: () -> Unit) {
                 onToggleHide = { repo.settings { setHideAmounts(!settings.hideAmounts) } },
                 onOpen = { nav.navigate(AccountsRoute) },
             )
+        }
+
+        // Backup reminder: shown once there's real data and no backup in 14 days (or ever). "Later" = 7 days.
+        val now = System.currentTimeMillis()
+        val day = 86_400_000L
+        if (data.transactions.size >= 10 && now - settings.lastBackupAt > 14 * day && now > settings.backupSnoozeUntil) item {
+            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.tertiaryContainer) {
+                Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.CloudUpload, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Back up your data", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                        Text(
+                            if (settings.lastBackupAt == 0L) "You haven't made a backup yet" else "Last backup ${(now - settings.lastBackupAt) / day} days ago",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        )
+                    }
+                    androidx.compose.material3.TextButton(onClick = { repo.settings { snoozeBackupReminder(now + 7 * day) } }) {
+                        Text("Later", color = MaterialTheme.colorScheme.onTertiaryContainer)
+                    }
+                    androidx.compose.material3.FilledTonalButton(onClick = { nav.navigate(com.spendly.app.ui.nav.BackupRoute) }) { Text("Back up") }
+                }
+            }
         }
 
         settings.sections.filter { it.enabled }.forEach { section ->
@@ -315,7 +340,7 @@ fun Avatar(name: String, onClick: () -> Unit) {
 }
 
 /**
- * Spendly's balance hero: deep gradient with a soft glow, the net worth on the left
+ * Pana's balance hero: deep gradient with a soft glow, the net worth on the left
  * and a cash-flow ring (share of income kept) on the right, then in/out pills.
  */
 @Composable
@@ -344,13 +369,15 @@ private fun BalanceHero(
                         }
                         Spacer(Modifier.height(6.dp))
                         val (whole, frac) = money.split(total)
-                        Text(
+                        // Shrinks for big balances (e.g. ₹1,25,00,000) instead of cutting off.
+                        androidx.compose.foundation.text.BasicText(
                             buildAnnotatedString {
                                 append(whole)
                                 withStyle(SpanStyle(fontSize = MaterialTheme.typography.titleMedium.fontSize, color = onHero.copy(alpha = 0.6f))) { append(frac) }
                             },
-                            style = MaterialTheme.typography.displaySmall.merge(MoneyStyle),
-                            color = onHero, maxLines = 1,
+                            style = MaterialTheme.typography.displaySmall.merge(MoneyStyle).copy(color = onHero),
+                            maxLines = 1, softWrap = false,
+                            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = MaterialTheme.typography.displaySmall.fontSize, stepSize = 1.sp),
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
@@ -386,6 +413,8 @@ private fun CashFlowRing(income: Long, expense: Long) {
             val s = 9.dp.toPx(); val d = size.minDimension - s
             val tl = Offset(s / 2, s / 2)
             drawArc(Color.White.copy(alpha = 0.14f), 0f, 360f, false, tl, Size(d, d), style = Stroke(s))
+            // Nothing in or out yet → leave just the neutral track (a full red ring would read as "all spent").
+            if (income == 0L && expense == 0L) return@Canvas
             drawArc(Color(0xFFFF9A8B), -90f, 360f * (1 - anim.value), false, tl, Size(d, d), style = Stroke(s, cap = StrokeCap.Round))
             drawArc(Brush.sweepGradient(listOf(Color(0xFF4FD1C5), Color(0xFFC6F36B), Color(0xFF4FD1C5))), -90f + 360f * (1 - anim.value), 360f * anim.value, false, tl, Size(d, d), style = Stroke(s, cap = StrokeCap.Round))
         }

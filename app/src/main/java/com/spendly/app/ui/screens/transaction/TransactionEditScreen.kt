@@ -133,13 +133,13 @@ fun TransactionEditScreen(nav: NavController, route: TxEditRoute) {
     var title by rememberSaveable { mutableStateOf("") }
     var amountText by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
-    var date by rememberSaveable { mutableStateOf(LocalDate.now()) }
+    var date by rememberSaveable { mutableStateOf(if (route.epochDay != Long.MIN_VALUE) LocalDate.ofEpochDay(route.epochDay) else LocalDate.now()) }
     var time by rememberSaveable { mutableStateOf(LocalTime.now().withSecond(0).withNano(0)) }
     var accountId by rememberSaveable { mutableStateOf(route.accountId.takeIf { it > 0 }) }
     var toAccountId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var categoryId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var personId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var placeId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var categoryId by rememberSaveable { mutableStateOf(route.categoryId.takeIf { it > 0 }) }
+    var personId by rememberSaveable { mutableStateOf(route.personId.takeIf { it > 0 }) }
+    var placeId by rememberSaveable { mutableStateOf(route.placeId.takeIf { it > 0 }) }
     var debtId by rememberSaveable { mutableStateOf(route.debtId.takeIf { it > 0 }) }
     var loanId by rememberSaveable { mutableStateOf(route.loanId.takeIf { it > 0 }) }
     var excluded by rememberSaveable { mutableStateOf(false) }
@@ -172,13 +172,14 @@ fun TransactionEditScreen(nav: NavController, route: TxEditRoute) {
             }
         } else if (route.smsId > 0) {
             repo.dao.pendingSmsById(route.smsId)?.let { s ->
-                type = s.type; amountText = Money.toInput(s.amount); source = "sms"
+                type = s.type; amountText = Money.toInput(s.amount); source = if (s.sender == "Shared") "share" else "sms"
                 title = s.merchant.ifBlank { if (s.type == TxType.EXPENSE) "Payment" else "Received" }
                 s.timestamp.toLocalDateTime().let { date = it.toLocalDate(); time = it.toLocalTime().withSecond(0).withNano(0) }
                 accountId = data.accounts.firstOrNull { a -> s.accountHint.isNotBlank() && a.smsHint.isNotBlank() && s.accountHint.endsWith(a.smsHint) }?.id
-                note = "Detected from ${s.sender}"
+                note = if (s.sender == "Shared") "Added from a shared message" else "Detected from ${s.sender}"
             }
         }
+        if (route.id == 0L && route.labelId > 0 && route.labelId !in labelIds) labelIds.add(route.labelId)
         if (accountId == null) accountId = data.accounts.firstOrNull()?.id
         loaded = true
     }
@@ -329,8 +330,9 @@ fun TransactionEditScreen(nav: NavController, route: TxEditRoute) {
             }
 
             // ---------- save bar
+            // No navigationBarsPadding here: the Scaffold's content padding already includes the nav bar.
             Row(
-                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(16.dp),
+                Modifier.align(Alignment.BottomCenter).imePadding().padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Button(

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -39,6 +40,10 @@ data class Settings(
     val secureScreen: Boolean = true,
     val smsEnabled: Boolean = false,
     val onboarded: Boolean = false,
+    /** Epoch millis of the last successful encrypted backup (0 = never). */
+    val lastBackupAt: Long = 0,
+    /** Backup reminder hidden until this time ("Later"). */
+    val backupSnoozeUntil: Long = 0,
     val cards: List<HomeItem<HomeCard>> = defaultCards(),
     val sections: List<HomeItem<HomeSection>> = HomeSection.entries.map { HomeItem(it, true) },
 )
@@ -60,6 +65,8 @@ class Prefs(private val context: Context) {
         val secure = booleanPreferencesKey("secure")
         val sms = booleanPreferencesKey("sms")
         val onboarded = booleanPreferencesKey("onboarded")
+        val lastBackup = longPreferencesKey("last_backup")
+        val backupSnooze = longPreferencesKey("backup_snooze")
         val cards = stringPreferencesKey("cards")
         val sections = stringPreferencesKey("sections")
     }
@@ -75,9 +82,12 @@ class Prefs(private val context: Context) {
         theme = this[K.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
         hideAmounts = this[K.hide] ?: false,
         appLock = this[K.lock] ?: false,
-        secureScreen = this[K.secure] ?: true,
+        // Release builds block screenshots by default; debug builds don't, so testing tools can capture screens.
+        secureScreen = this[K.secure] ?: !com.spendly.app.BuildConfig.DEBUG,
         smsEnabled = this[K.sms] ?: false,
         onboarded = this[K.onboarded] ?: false,
+        lastBackupAt = this[K.lastBackup] ?: 0,
+        backupSnoozeUntil = this[K.backupSnooze] ?: 0,
         cards = decode(this[K.cards], HomeCard.entries, defaultCards()),
         sections = decode(this[K.sections], HomeSection.entries, HomeSection.entries.map { HomeItem(it, true) }),
     )
@@ -104,6 +114,8 @@ class Prefs(private val context: Context) {
     suspend fun setSecureScreen(v: Boolean) = context.dataStore.edit { it[K.secure] = v }
     suspend fun setSmsEnabled(v: Boolean) = context.dataStore.edit { it[K.sms] = v }
     suspend fun setOnboarded(v: Boolean) = context.dataStore.edit { it[K.onboarded] = v }
+    suspend fun setLastBackup(v: Long) = context.dataStore.edit { it[K.lastBackup] = v }
+    suspend fun snoozeBackupReminder(until: Long) = context.dataStore.edit { it[K.backupSnooze] = until }
     suspend fun setCards(v: List<HomeItem<HomeCard>>) = context.dataStore.edit { it[K.cards] = encode(v) }
     suspend fun setSections(v: List<HomeItem<HomeSection>>) = context.dataStore.edit { it[K.sections] = encode(v) }
 }

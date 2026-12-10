@@ -11,14 +11,18 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.IosShare
@@ -47,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.spendly.app.data.ThemeMode
 import com.spendly.app.ui.components.LocalMoney
@@ -74,12 +79,16 @@ fun ProfileSheet(nav: NavController, onDismiss: () -> Unit) {
     val go = { r: Any -> onDismiss(); nav.navigate(r) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // Scrollable: on small phones (e.g. 720×1520) the menu is taller than the sheet.
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             // identity
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box {
                     Box(
-                        Modifier.size(76.dp).clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(cs.primary, fin.income))),
+                        Modifier.size(64.dp).clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(cs.primary, fin.income))),
                         contentAlignment = Alignment.Center,
                     ) { Text(settings.userName.take(1).uppercase().ifBlank { "?" }, style = MaterialTheme.typography.headlineLarge, color = cs.onPrimary) }
                     Surface(onClick = { editName = true }, shape = CircleShape, color = cs.surfaceContainerHighest, modifier = Modifier.size(28.dp).align(Alignment.BottomEnd)) {
@@ -87,7 +96,7 @@ fun ProfileSheet(nav: NavController, onDismiss: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Text(settings.userName.ifBlank { "Add your name" }, style = MaterialTheme.typography.headlineSmall)
+                com.spendly.app.ui.components.FitText(settings.userName.ifBlank { "Add your name" }, style = MaterialTheme.typography.headlineSmall, minFontSize = 16.sp, modifier = Modifier.padding(horizontal = 24.dp))
                 Text("${money.info.name} · ${data.accounts.size} accounts · ${data.transactions.size} entries", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
                 Row(
@@ -116,8 +125,10 @@ fun ProfileSheet(nav: NavController, onDismiss: () -> Unit) {
                     Divider()
                     MenuRow(Icons.Rounded.Backup, "Data & backup", "Encrypted backup & restore", onClick = { go(BackupRoute) })
                     Divider()
+                    MenuRow(Icons.Rounded.Upload, "Import statement", "Bank CSV → transactions", onClick = { go(com.spendly.app.ui.nav.ImportRoute) })
+                    Divider()
                     MenuRow(Icons.Rounded.IosShare, "Export CSV", "All ${data.transactions.size} transactions", onClick = {
-                        Export.share(ctx, "spendly-all.csv", Export.csv(data.transactions, data))
+                        Export.share(ctx, "pana-all.csv", Export.csv(data.transactions, data))
                     })
                     Divider()
                     MenuRow(Icons.Rounded.Dashboard, "Customize home", "Reorder & toggle tiles", onClick = { go(CustomizeRoute) })
@@ -161,7 +172,7 @@ private fun ThemeSwatch(mode: ThemeMode, selected: Boolean, modifier: Modifier, 
         Surface(
             onClick = onClick, shape = RoundedCornerShape(18.dp), color = Color.Transparent,
             border = BorderStroke(if (selected) 2.5.dp else 1.dp, if (selected) cs.primary else cs.outlineVariant),
-            modifier = Modifier.fillMaxWidth().height(86.dp),
+            modifier = Modifier.fillMaxWidth().height(68.dp),
         ) {
             Row(Modifier.fillMaxSize()) {
                 when (mode) {

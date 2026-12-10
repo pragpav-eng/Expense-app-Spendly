@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -44,9 +45,19 @@ class MainActivity : FragmentActivity() {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Belt and braces with the theme attribute: OEM skins (MIUI) may force-darken anyway.
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.decorView.isForceDarkAllowed = false
         val container = (application as SpendlyApp).container
-        val repo = container.repo
-        splash.setKeepOnScreenCondition { !repo.data.value.loaded || !repo.settings.value.loaded }
+        // If the Keystore key can't even be read, don't crash in a loop: offer recovery instead.
+        val repo = runCatching { container.repo }.getOrElse {
+            setContent { SpendlyTheme(com.spendly.app.data.ThemeMode.SYSTEM) { com.spendly.app.ui.screens.settings.RecoveryScreen { recreate() } } }
+            return
+        }
+        // The system splash is just the background colour; the animated Pana splash takes over immediately.
+        splash.setKeepOnScreenCondition { false }
+        val uiPrefs = getSharedPreferences("pana_ui", MODE_PRIVATE)
+        val firstLaunch = !uiPrefs.getBoolean("splash_seen", false)
+        if (savedInstanceState == null) handleShare(intent)
 
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStop(owner: LifecycleOwner) { backgroundedAt = SystemClock.elapsedRealtime() }
@@ -57,6 +68,14 @@ class MainActivity : FragmentActivity() {
 
         setContent {
             val settings by repo.settings.collectAsStateWithLifecycle()
+            val data by repo.data.collectAsStateWithLifecycle()
+            // Not replayed on rotation / process-preserving recreation.
+            var splashDone by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(savedInstanceState != null) }
+            val storageError by repo.storageError.collectAsStateWithLifecycle()
+            if (storageError != null) {
+                SpendlyTheme(settings.theme) { com.spendly.app.ui.screens.settings.RecoveryScreen { repo.storageError.value = null; recreate() } }
+                return@setContent
+            }
 
             // SECURITY: FLAG_SECURE hides content from screenshots, screen recording and the recents thumbnail.
             LaunchedEffect(settings.secureScreen) {
@@ -64,8 +83,26 @@ class MainActivity : FragmentActivity() {
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
             val needsLock = settings.appLock && locked
-            LaunchedEffect(needsLock) { if (needsLock) unlock() }
+            // Ask for fingerprint / PIN after the splash, not on top of it.
+            LaunchedEffect(needsLock, splashDone) { if (needsLock && splashDone) unlock() }
             LaunchedEffect(settings.loaded, settings.appLock) { if (settings.loaded && !settings.appLock) locked = false }
+
+            // Status/navigation bar icons must follow the APP theme, not the phone's: otherwise
+            // Light theme on a dark-mode phone gets white clock/battery icons on a white background.
+            val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val appDark = when (settings.theme) {
+                com.spendly.app.data.ThemeMode.SYSTEM -> systemDark
+                com.spendly.app.data.ThemeMode.LIGHT -> false
+                com.spendly.app.data.ThemeMode.DARK -> true
+            }
+            val darkBars = appDark || !splashDone // the splash is always dark
+            LaunchedEffect(darkBars) {
+                val t = android.graphics.Color.TRANSPARENT
+                enableEdgeToEdge(
+                    statusBarStyle = if (darkBars) SystemBarStyle.dark(t) else SystemBarStyle.light(t, t),
+                    navigationBarStyle = if (darkBars) SystemBarStyle.dark(t) else SystemBarStyle.light(t, t),
+                )
+            }
 
             val money = remember(settings.currency, settings.hideAmounts) { Money(settings.currency, settings.hideAmounts) }
             SpendlyTheme(settings.theme) {
@@ -79,10 +116,36 @@ class MainActivity : FragmentActivity() {
                             !settings.onboarded -> OnboardingScreen()
                             else -> AppShell()
                         }
+                        // Animated splash on top while the app loads underneath, then a soft fade out.
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = !splashDone,
+                            enter = androidx.compose.animation.EnterTransition.None,
+                            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(350)),
+                        ) {
+                            com.spendly.app.ui.components.AnimatedSplash(
+                                full = firstLaunch,
+                                ready = settings.loaded && data.loaded,
+                            ) {
+                                splashDone = true
+                                uiPrefs.edit().putBoolean("splash_seen", true).apply()
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        handleShare(intent)
+    }
+
+    /** "Share to Pana": hand the text to the app shell, which opens a pre-filled transaction. */
+    private fun handleShare(intent: android.content.Intent?) {
+        if (intent?.action != android.content.Intent.ACTION_SEND || intent.type?.startsWith("text/") != true) return
+        val text = intent.getStringExtra(android.content.Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() } ?: return
+        (application as SpendlyApp).container.repo.incomingShare.value = text
     }
 
     private fun unlock() {

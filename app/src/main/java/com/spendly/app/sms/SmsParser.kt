@@ -82,6 +82,31 @@ object SmsParser {
         )
     }
 
+    /**
+     * Parses text the user explicitly shared into Pana (e.g. long-press a bank SMS → Share).
+     * The sender is unknown, so we fall back to "amount only" when the full parser can't classify it.
+     * User-initiated, so no sender filtering, but OTP / promo messages are still rejected.
+     */
+    fun parseShared(text: String, now: Long = System.currentTimeMillis()): PendingSms? {
+        val body = text.take(1000)
+        if (ignoreRegex.containsMatchIn(body)) return null
+        val fp = "share-" + fingerprint(body, 0, body.length.toLong())
+        parse("SHARED", body, now)?.let { return it.copy(sender = "Shared", fingerprint = fp) }
+        val m = amountRegex.find(body) ?: return null
+        val amount = runCatching { BigDecimal(m.groupValues[1].replace(",", "")).movePointRight(2).toLong() }.getOrNull() ?: return null
+        if (amount <= 0) return null
+        val credit = creditRegex.containsMatchIn(body) && !debitRegex.containsMatchIn(body)
+        return PendingSms(
+            sender = "Shared",
+            amount = amount,
+            type = if (credit) TxType.INCOME else TxType.EXPENSE,
+            accountHint = accountRegex.find(body)?.groupValues?.get(1)?.takeLast(4).orEmpty(),
+            merchant = merchantRegex.find(body)?.groupValues?.get(1)?.trim()?.let(::cleanMerchant).orEmpty(),
+            timestamp = now,
+            fingerprint = fp,
+        )
+    }
+
     private fun cleanMerchant(m: String): String =
         m.substringBefore('@').replace(Regex("[._]+"), " ").trim()
             .split(' ').filter { it.isNotBlank() }.take(4)

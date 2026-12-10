@@ -1,11 +1,13 @@
 <div align="center">
 
-# Spendly
+# Pana: Expense Tracker
+
+<sub><i>Pana (पण) was an ancient Indian coin.</i></sub>
 
 **A finance management pocket app — offline, encrypted, and built for how you actually spend.**
 
 Track expenses, income and transfers across all your accounts, set budgets and goals, settle up with friends,
-and let Spendly pick up bank SMS for you — without your data ever leaving your phone.
+and let Pana pick up bank SMS for you — without your data ever leaving your phone.
 
 ![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin&logoColor=white)
@@ -35,7 +37,7 @@ and let Spendly pick up bank SMS for you — without your data ever leaving your
   - [First-time setup](#2-first-time-setup)
   - [Updating](#3-updating)
   - [Build from source](#build-from-source)
-- [Using Spendly](#using-spendly)
+- [Using Pana](#using-spendly)
 - [Troubleshooting](#troubleshooting)
 - [Tech stack](#tech-stack)
 - [Project structure](#project-structure)
@@ -139,7 +141,7 @@ and let Spendly pick up bank SMS for you — without your data ever leaving your
 
 ## Privacy & security
 
-Spendly reads bank SMS, so it is built to be trustworthy by default.
+Pana reads bank SMS, so it is built to be trustworthy by default.
 
 | Protection | What it means |
 |---|---|
@@ -169,7 +171,7 @@ Spendly reads bank SMS, so it is built to be trustworthy by default.
 ### 1. Install on your phone
 
 1. **Get the APK**
-   - Download `Spendly.apk` from this repository's **[Releases](../../releases)** page, **or**
+   - Download `Pana.apk` from this repository's **[Releases](../../releases)** page, **or**
    - [build it yourself](#build-from-source) (`app/build/outputs/apk/release/app-release.apk`).
 2. **Copy it to your phone** — WhatsApp it to yourself as a *document*, use Google Drive / email, or plug in a USB cable and copy it into the **Download** folder.
 3. **Open the APK** on your phone (from Files / Downloads / WhatsApp).
@@ -193,7 +195,7 @@ Spendly reads bank SMS, so it is built to be trustworthy by default.
 1. Enter your **name** and pick your **currency**, then tap **Get started**.
 2. Add your accounts: **Wallets → New**. Optionally enter the **last 4 digits** of the account/card so SMS transactions are matched automatically.
 3. *(Recommended)* Turn on **App lock**: tap your avatar → **Settings & security → App lock**. Your phone must have a screen lock set up.
-4. *(Optional)* Turn on **Detect bank SMS** in the same screen. Spendly explains what it reads, then asks for permission and scans the last 30 days.
+4. *(Optional)* Turn on **Detect bank SMS** in the same screen. Pana explains what it reads, then asks for permission and scans the last 30 days.
 
 ### 3. Updating
 
@@ -268,7 +270,7 @@ Or simply press **Run ▶** in Android Studio.
 
 ---
 
-## Using Spendly
+## Using Pana
 
 | I want to… | Do this |
 |---|---|

@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.spendly.app.data.Asset
 import com.spendly.app.data.Budget
@@ -121,7 +122,19 @@ fun ManageScreen(nav: NavController, kind: String) {
     // editing: null = closed, 0L = new, else id
     var editing by remember { mutableStateOf<Long?>(null) }
 
-    ScreenScaffold(titles[kind] ?: kind, { nav.popBackStack() }) { pad ->
+    // Lists whose items tag transactions: "+ New …" lives in the top bar, the bottom adds a transaction.
+    val txLinked = kind in setOf(Kinds.PEOPLE, Kinds.PLACES, Kinds.LABELS, Kinds.CATEGORIES)
+
+    ScreenScaffold(titles[kind] ?: kind, { nav.popBackStack() }, actions = {
+        if (txLinked) {
+            Surface(onClick = { editing = 0L }, shape = RoundedCornerShape(50), color = cs.primaryContainer, modifier = Modifier.padding(end = 8.dp)) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Add, null, Modifier.size(18.dp), tint = cs.onPrimaryContainer)
+                    Text(" New", style = MaterialTheme.typography.labelLarge, color = cs.onPrimaryContainer)
+                }
+            }
+        }
+    }) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
             LazyColumn(
                 contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 110.dp),
@@ -266,12 +279,20 @@ fun ManageScreen(nav: NavController, kind: String) {
                     }
                 }
             }
-            ExtendedFloatingActionButton(
-                onClick = { editing = 0L },
-                icon = { Icon(Icons.Rounded.Add, null) }, text = { Text("Add") },
-                containerColor = cs.secondary, contentColor = cs.onSecondary, shape = RoundedCornerShape(20.dp),
-                modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp),
-            )
+            if (txLinked) {
+                com.spendly.app.ui.components.ContextAddBar(
+                    "Add expense", { nav.navigate(TxEditRoute(type = "EXPENSE")) },
+                    Modifier.align(Alignment.BottomCenter),
+                    padNavBar = false, // the Scaffold padding already includes the nav bar
+                )
+            } else {
+                ExtendedFloatingActionButton(
+                    onClick = { editing = 0L },
+                    icon = { Icon(Icons.Rounded.Add, null) }, text = { Text("Add") },
+                    containerColor = cs.secondary, contentColor = cs.onSecondary, shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                )
+            }
         }
     }
 
@@ -344,7 +365,7 @@ private fun PersonRow(name: String, l: Stats.PersonLedger, onClick: () -> Unit, 
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(name, style = MaterialTheme.typography.titleMedium)
+                com.spendly.app.ui.components.FitText(name, style = MaterialTheme.typography.titleMedium, minFontSize = 12.sp)
                 Text("Gave ${money.compact(l.gave)} · Got back ${money.compact(l.got)}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
             Column(horizontalAlignment = Alignment.End) {

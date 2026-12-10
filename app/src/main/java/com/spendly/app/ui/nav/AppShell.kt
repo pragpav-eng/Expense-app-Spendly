@@ -37,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -95,6 +96,18 @@ fun AppShell() {
     var showProfile by rememberSaveable { mutableStateOf(false) }
     val openProfile = { showProfile = true }
 
+    // "Share to Pana". AppShell only exists after unlock + onboarding, so shares respect App lock.
+    val repo = com.spendly.app.ui.components.LocalRepo.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val shared by repo.incomingShare.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(shared) {
+        val text = shared ?: return@LaunchedEffect
+        repo.incomingShare.value = null
+        val id = repo.handleSharedText(text)
+        if (id != null) nav.navigate(TxEditRoute(smsId = id))
+        else android.widget.Toast.makeText(ctx, "No amount found in the shared text", android.widget.Toast.LENGTH_LONG).show()
+    }
+
     Box(Modifier.fillMaxSize()) {
         NavHost(
             navController = nav,
@@ -129,6 +142,7 @@ fun AppShell() {
             composable<TrendRoute> { TrendScreen(nav) }
             composable<AnalyticsRoute> { AnalyticsScreen(nav) }
             composable<SmsInboxRoute> { SmsInboxScreen(nav) }
+            composable<ImportRoute> { com.spendly.app.ui.screens.settings.ImportScreen(nav) }
             composable<ManageRoute> { ManageScreen(nav, it.toRoute<ManageRoute>().kind) }
         }
 
@@ -156,7 +170,7 @@ private fun NavHostController.switchTab(route: Any) {
 }
 
 /**
- * Spendly's dock: a floating glass capsule with icon-only tabs, a glowing dot under the active tab,
+ * Pana's dock: a floating glass capsule with icon-only tabs, a glowing dot under the active tab,
  * and the primary "add" action built into the centre.
  */
 @Composable

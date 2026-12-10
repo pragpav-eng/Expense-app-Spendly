@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -75,6 +76,12 @@ class Repository(
     val appScope: CoroutineScope,
     settingsSource: Flow<Settings> = prefs.settings,
 ) {
+    /**
+     * Set when the encrypted database can't be opened (e.g. the Keystore key was wiped by a phone
+     * reset / security update). The UI then shows a recovery screen instead of crashing in a loop.
+     */
+    val storageError = kotlinx.coroutines.flow.MutableStateFlow<Throwable?>(null)
+
     @Suppress("UNCHECKED_CAST")
     val data: StateFlow<AppData> = combine(
         listOf<Flow<List<Any>>>(
@@ -95,9 +102,26 @@ class Repository(
             splitBills = a[14] as List<SplitBill>, splitShares = a[15] as List<SplitShare>,
             pendingSms = a[16] as List<PendingSms>,
         )
-    }.stateIn(appScope, SharingStarted.Eagerly, AppData())
+    }.catch { e -> storageError.value = e }
+        .stateIn(appScope, SharingStarted.Eagerly, AppData())
 
     val settings: StateFlow<Settings> = settingsSource.stateIn(appScope, SharingStarted.Eagerly, Settings())
+
+    /** Text shared into Pana from another app, waiting to be turned into a transaction. */
+    val incomingShare = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    /**
+     * Parses shared text. Returns the pending id to open in the transaction form, or null when no
+     * amount could be found. Sharing the same message twice re-opens the same entry.
+     */
+    suspend fun handleSharedText(text: String): Long? = withContext(Dispatchers.IO) {
+        val parsed = com.spendly.app.sms.SmsParser.parseShared(text) ?: return@withContext null
+        val id = dao.insertPendingSmsIfNew(parsed)
+        if (id > 0) id else dao.pendingSmsByFingerprint(parsed.fingerprint)?.let {
+            if (it.status != SmsStatus.PENDING) dao.setSmsStatus(it.id, SmsStatus.PENDING)
+            it.id
+        }
+    }
 
     fun launch(block: suspend SpendlyDao.() -> Unit) {
         appScope.launch(Dispatchers.IO) { dao.block() }

@@ -80,7 +80,7 @@ private fun cats(): List<Category> {
 
 private fun at(daysAgo: Long, h: Int, m: Int = 0) = LocalDateTime.of(LocalDate.now().minusDays(daysAgo), LocalTime.of(h, m)).millis()
 
-fun sampleData(): AppData {
+fun sampleData(withPending: Boolean = false): AppData {
     val accounts = listOf(
         Account(1, "HDFC Bank", "Pavan", AccountType.BANK, 6_500_000, 0xFF1F6FEB.toInt(), "4821", sortOrder = 0),
         Account(2, "Cash", "Pavan", AccountType.CASH, 800_000, 0xFF2E9E6A.toInt(), sortOrder = 1),
@@ -150,14 +150,18 @@ fun sampleData(): AppData {
             Template(2, "Coffee", 180_00, TxType.EXPENSE, 4, 2),
             Template(3, "Metro", 60_00, TxType.EXPENSE, 2, 4),
         ),
-        pendingSms = listOf(
+        pendingSms = if (withPending) listOf(
             PendingSms(1, "HDFCBK", 1_249_00, TxType.EXPENSE, "4821", "Zomato", at(0, 13), "a"),
             PendingSms(2, "AXISBK", 349_00, TxType.EXPENSE, "9012", "Uber India", at(0, 9), "b"),
-        ),
+        ) else emptyList(),
     )
 }
 
-private val sampleSettings = Settings(loaded = true, userName = "Pavan", onboarded = true, theme = ThemeMode.DARK)
+// Store screenshots are public: neutral sample name, recent backup (no reminder card), no SMS badge.
+private val sampleSettings = Settings(
+    loaded = true, userName = "Aarav", onboarded = true, theme = ThemeMode.DARK,
+    lastBackupAt = System.currentTimeMillis() - 2 * 86_400_000L,
+)
 
 @Suppress("UNCHECKED_CAST")
 private fun fakeDao(): SpendlyDao = Proxy.newProxyInstance(SpendlyDao::class.java.classLoader, arrayOf(SpendlyDao::class.java)) { _, m, _ ->
@@ -165,11 +169,11 @@ private fun fakeDao(): SpendlyDao = Proxy.newProxyInstance(SpendlyDao::class.jav
 } as SpendlyDao
 
 @Composable
-fun PreviewHost(dark: Boolean = true, content: @Composable () -> Unit) {
+fun PreviewHost(dark: Boolean = true, pending: Boolean = false, content: @Composable () -> Unit) {
     val ctx = LocalContext.current
     val settings = sampleSettings.copy(theme = if (dark) ThemeMode.DARK else ThemeMode.LIGHT)
     val repo = remember { Repository(ctx, fakeDao(), Prefs(ctx), CoroutineScope(Dispatchers.Unconfined), flowOf(settings)) }
-    val data = remember { sampleData() }
+    val data = remember { sampleData(pending) }
     SpendlyTheme(settings.theme) {
         CompositionLocalProvider(
             LocalRepo provides repo, LocalPreviewData provides data, LocalPreviewSettings provides settings,
@@ -197,6 +201,6 @@ private const val W = 412
 @Preview(name = "13 Lend & Borrow", widthDp = W, heightDp = 900) @Composable fun DebtsPreview() = PreviewHost { ManageScreen(rememberNavController(), Kinds.DEBTS) }
 @Preview(name = "14 Loans", widthDp = W, heightDp = 700) @Composable fun LoansPreview() = PreviewHost { ManageScreen(rememberNavController(), Kinds.LOANS) }
 @Preview(name = "14b People", widthDp = W, heightDp = 600) @Composable fun PeoplePreview() = PreviewHost { ManageScreen(rememberNavController(), Kinds.PEOPLE) }
-@Preview(name = "15 SMS inbox", widthDp = W, heightDp = 800) @Composable fun SmsPreview() = PreviewHost { SmsInboxScreen(rememberNavController()) }
+@Preview(name = "15 SMS inbox", widthDp = W, heightDp = 800) @Composable fun SmsPreview() = PreviewHost(pending = true) { SmsInboxScreen(rememberNavController()) }
 @Preview(name = "16 Onboarding", widthDp = W, heightDp = 1000) @Composable fun OnboardingPreview() = PreviewHost { OnboardingScreen() }
 @Preview(name = "17 Lock", widthDp = W, heightDp = 860) @Composable fun LockPreview() = PreviewHost { LockScreen(null) {} }
