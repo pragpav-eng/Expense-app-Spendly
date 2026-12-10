@@ -44,6 +44,8 @@ data class TxEditRoute(
 @Serializable object AnalyticsRoute
 @Serializable object SmsInboxRoute
 @Serializable object ImportRoute
+@Serializable data class BudgetDetailRoute(val id: Long)
+@Serializable data class GoalDetailRoute(val id: Long)
 
 /** Generic CRUD screens for the overview card entities. */
 @Serializable data class ManageRoute(val kind: String)

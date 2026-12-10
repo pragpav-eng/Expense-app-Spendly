@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -143,6 +144,7 @@ fun TransactionEditScreen(nav: NavController, route: TxEditRoute) {
     var debtId by rememberSaveable { mutableStateOf(route.debtId.takeIf { it > 0 }) }
     var loanId by rememberSaveable { mutableStateOf(route.loanId.takeIf { it > 0 }) }
     var excluded by rememberSaveable { mutableStateOf(false) }
+    var goalId by rememberSaveable { mutableStateOf<Long?>(null) } // kept when editing a goal contribution
     var source by rememberSaveable { mutableStateOf("manual") }
     val labelIds = remember { mutableStateListOf<Long>() }
     val attachments = remember { mutableStateListOf<String>() }
@@ -161,7 +163,7 @@ fun TransactionEditScreen(nav: NavController, route: TxEditRoute) {
                 t.timestamp.toLocalDateTime().let { date = it.toLocalDate(); time = it.toLocalTime() }
                 accountId = t.accountId; toAccountId = t.toAccountId; categoryId = t.categoryId
                 personId = t.personId; placeId = t.placeId; debtId = t.debtId; loanId = t.loanId
-                excluded = t.excluded; source = t.source
+                excluded = t.excluded; source = t.source; goalId = t.goalId
                 labelIds.clear(); labelIds.addAll(repo.dao.labelIdsFor(t.id))
                 attachments.clear(); attachments.addAll(t.attachments.lines().filter { it.isNotBlank() })
             }
@@ -180,6 +182,11 @@ fun TransactionEditScreen(nav: NavController, route: TxEditRoute) {
             }
         }
         if (route.id == 0L && route.labelId > 0 && route.labelId !in labelIds) labelIds.add(route.labelId)
+        if (route.id == 0L && route.debtId > 0 && title.isBlank()) {
+            data.debts.firstOrNull { it.id == route.debtId }?.let { d ->
+                title = if (d.type == DebtType.LEND) "${d.personName} paid back" else "Paid back ${d.personName}"
+            }
+        }
         if (accountId == null) accountId = data.accounts.firstOrNull()?.id
         loaded = true
     }
@@ -208,7 +215,7 @@ fun TransactionEditScreen(nav: NavController, route: TxEditRoute) {
             personId = personId, placeId = placeId,
             debtId = debtId, loanId = if (type == TxType.EXPENSE) loanId else null,
             note = note.trim(), timestamp = LocalDateTime.of(date, time).millis(),
-            excluded = excluded, attachments = attachments.joinToString("\n"), source = source,
+            excluded = excluded, attachments = attachments.joinToString("\n"), source = source, goalId = goalId,
         )
     }
 
@@ -295,10 +302,37 @@ fun TransactionEditScreen(nav: NavController, route: TxEditRoute) {
                     }
                 }
 
+                // ---------- which budget this expense will count toward (live)
+                if (type == TxType.EXPENSE) {
+                    val budget = Stats.budgetsForCategory(categoryId, data.budgets).firstOrNull()
+                    if (budget != null) {
+                        val already = Stats.budgetSpent(budget, data.transactions.filter { it.id != route.id })
+                        val after = budget.limit - already - (parsed ?: 0L)
+                        val over = after < 0
+                        Surface(
+                            onClick = { nav.navigate(com.spendly.app.ui.nav.BudgetDetailRoute(budget.id)) },
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (over) cs.errorContainer else cs.secondaryContainer,
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Savings, null, Modifier.size(18.dp), tint = if (over) cs.onErrorContainer else cs.onSecondaryContainer)
+                                Text(
+                                    "  Counts toward ${budget.name} · " + if (over) "${money.format(-after)} over" else "${money.format(after)} left",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (over) cs.onErrorContainer else cs.onSecondaryContainer,
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // ---------- extra details as chips that open sheets
                 Label("Details")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     DetailChip(Icons.AutoMirrored.Rounded.Label, labelIds.mapNotNull { data.labelById[it]?.name }.joinToString().ifBlank { null }, "Labels") { sheet = "label" }
+                    if (type == TxType.EXPENSE && data.budgets.isNotEmpty()) {
+                        DetailChip(Icons.Rounded.Savings, Stats.budgetsForCategory(categoryId, data.budgets).firstOrNull()?.let { "Budget · ${it.name}" }, "Budget") { sheet = "budget" }
+                    }
                     DetailChip(Icons.Rounded.Person, data.personById[personId ?: -1]?.name, "Payee") { sheet = "person" }
                     DetailChip(Icons.Rounded.Place, data.placeById[placeId ?: -1]?.name, "Place") { sheet = "place" }
                     DetailChip(Icons.Rounded.CurrencyExchange, data.debts.firstOrNull { it.id == debtId }?.personName?.let { "Debt · $it" }, "Lend / borrow") { sheet = "debt" }
@@ -345,9 +379,10 @@ fun TransactionEditScreen(nav: NavController, route: TxEditRoute) {
                     ),
                 ) {
                     Icon(Icons.Rounded.Check, null)
-                    Text(
+                    // Shrinks to fit instead of cutting off the amount ("Update expense · ₹5…").
+                    com.spendly.app.ui.components.FitText(
                         "  ${if (route.id > 0) "Update" else "Save"} $typeName" + (parsed?.takeIf { it > 0 }?.let { " · ${money.format(it)}" } ?: ""),
-                        style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleMedium, minFontSize = 11.sp, marquee = false,
                     )
                 }
                 Spacer(Modifier.width(8.dp))
@@ -375,7 +410,7 @@ fun TransactionEditScreen(nav: NavController, route: TxEditRoute) {
         ModalBottomSheet(onDismissRequest = { sheet = null }) {
             Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    when (s) { "label" -> "Labels"; "person" -> "Payee"; "place" -> "Place"; "debt" -> "Link to lend / borrow"; else -> "Loan EMI" },
+                    when (s) { "label" -> "Labels"; "person" -> "Payee"; "place" -> "Place"; "debt" -> "Link to lend / borrow"; "budget" -> "Count toward a budget"; else -> "Loan EMI" },
                     style = MaterialTheme.typography.headlineSmall,
                 )
                 ChipFlow {
@@ -383,6 +418,26 @@ fun TransactionEditScreen(nav: NavController, route: TxEditRoute) {
                         "label" -> {
                             data.labels.forEach { l -> SelectChip(l.name, l.id in labelIds, { if (l.id in labelIds) labelIds.remove(l.id) else labelIds.add(l.id) }, Icons.AutoMirrored.Rounded.Label, l.color.asColor()) }
                             AddChip { dialog = "label" }
+                        }
+                        "budget" -> {
+                            Text(
+                                "Budgets follow categories: picking a budget selects its category, so this expense counts toward it.",
+                                style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                            )
+                            data.budgets.forEach { b ->
+                                val ids = Stats.budgetCategoryIds(b)
+                                val left = b.limit - Stats.budgetSpent(b, data.transactions)
+                                SelectChip(
+                                    "${b.name} · ${money.compact(left)} left",
+                                    categoryId != null && categoryId in ids,
+                                    {
+                                        // Keep the current category if it already belongs to this budget.
+                                        if (ids.isNotEmpty() && categoryId !in ids) categoryId = ids.first()
+                                        sheet = null
+                                    },
+                                    Icons.Rounded.Savings, b.color.asColor(),
+                                )
+                            }
                         }
                         "person" -> {
                             data.people.forEach { p -> SelectChip(p.name, personId == p.id, { personId = if (personId == p.id) null else p.id; sheet = null }, Icons.Rounded.Person) }
@@ -393,11 +448,25 @@ fun TransactionEditScreen(nav: NavController, route: TxEditRoute) {
                             AddChip { dialog = "place" }
                         }
                         "debt" -> {
-                            val open = data.debts.filter { !it.settled }
+                            val open = data.debts.filter { !Stats.debtSettled(it, data.transactions) }
                             if (open.isEmpty()) Text("Nothing open. Add one from Home › Lend & Borrow.", color = cs.onSurfaceVariant)
+                            else Text(
+                                "This records a repayment: money coming back for what you lent, or money you pay back for what you borrowed.",
+                                style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                            )
                             open.forEach { d ->
-                                SelectChip("${if (d.type == DebtType.LEND) "Lent to" else "Borrowed from"} ${d.personName} · ${money.compact(d.amount - Stats.debtPaid(d, data.transactions))} left",
-                                    debtId == d.id, { debtId = if (debtId == d.id) null else d.id; sheet = null })
+                                SelectChip("${if (d.type == DebtType.LEND) "Lent to" else "Borrowed from"} ${d.personName} · ${money.compact(Stats.debtRemaining(d, data.transactions))} left",
+                                    debtId == d.id, {
+                                        debtId = if (debtId == d.id) null else d.id
+                                        if (debtId != null) {
+                                            // Repayment direction: LEND is repaid by income, BORROW by an expense.
+                                            val repay = if (d.type == DebtType.LEND) TxType.INCOME else TxType.EXPENSE
+                                            if (type != repay) { type = repay; categoryId = null }
+                                            if (personId == null) personId = data.people.firstOrNull { it.name.equals(d.personName, ignoreCase = true) }?.id
+                                            if (title.isBlank()) title = if (d.type == DebtType.LEND) "${d.personName} paid back" else "Paid back ${d.personName}"
+                                        }
+                                        sheet = null
+                                    })
                             }
                         }
                         else -> data.loans.forEach { l ->

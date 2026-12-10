@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.TrackChanges
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -232,12 +233,17 @@ fun FitText(
 fun TransactionRow(tx: Transaction, data: AppData, onClick: () -> Unit) {
     val cat = tx.categoryId?.let { data.categoryById[it] }
     val acc = data.accountById[tx.accountId]
+    val isGoalMove = tx.goalId != null
     val color = when {
-        tx.type == TxType.TRANSFER -> LocalFinance.current.transfer
+        tx.type == TxType.TRANSFER || isGoalMove -> LocalFinance.current.transfer
         cat != null -> cat.color.asColor()
         else -> MaterialTheme.colorScheme.primary
     }
-    val icon = if (tx.type == TxType.TRANSFER) Icons.Rounded.SwapHoriz else AppIcons.category(cat?.icon)
+    val icon = when {
+        tx.type == TxType.TRANSFER -> Icons.Rounded.SwapHoriz
+        isGoalMove -> Icons.Rounded.TrackChanges
+        else -> AppIcons.category(cat?.icon)
+    }
     Surface(onClick = onClick, color = Color.Transparent) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(CircleShape).background(color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
@@ -253,9 +259,10 @@ fun TransactionRow(tx: Transaction, data: AppData, onClick: () -> Unit) {
                 }
                 Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val tags = buildList {
-                    if (tx.excluded) add("Excluded")
+                    if (tx.excluded && !isGoalMove) add("Excluded") // goal moves are excluded by design
                     if (tx.source == "sms") add("SMS")
                     if (tx.source == "recurring") add("Recurring")
+                    tx.goalId?.let { gid -> data.goals.firstOrNull { it.id == gid }?.let { add("Goal · ${it.name}") } }
                     data.labelsByTx[tx.id]?.mapNotNull { data.labelById[it]?.name }?.let { addAll(it) }
                 }
                 if (tags.isNotEmpty()) {
@@ -270,7 +277,7 @@ fun TransactionRow(tx: Transaction, data: AppData, onClick: () -> Unit) {
             Text(
                 sign + money.format(tx.amount),
                 style = MaterialTheme.typography.titleMedium.merge(MoneyStyle),
-                color = txColor(tx.type),
+                color = if (isGoalMove) LocalFinance.current.transfer else txColor(tx.type),
             )
         }
     }
@@ -290,11 +297,13 @@ fun dayLabel(d: java.time.LocalDate): String {
 fun TransactionDayGroup(date: java.time.LocalDate, txs: List<Transaction>, data: AppData, onClick: (Transaction) -> Unit) {
     val cs = MaterialTheme.colorScheme
     val money = LocalMoney.current
-    val net = txs.filter { !it.excluded && it.type != TxType.TRANSFER }.sumOf { if (it.type == TxType.INCOME) it.amount else -it.amount }
+    val counted = txs.filter { !it.excluded && it.type != TxType.TRANSFER }
+    val net = counted.sumOf { if (it.type == TxType.INCOME) it.amount else -it.amount }
     Column {
         Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(dayLabel(date), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant, modifier = Modifier.weight(1f))
-            Text(
+            // Days with only transfers / goal moves / excluded items have no spending total to show.
+            if (counted.isNotEmpty()) Text(
                 (if (net > 0) "+" else "") + money.format(net),
                 style = MaterialTheme.typography.labelLarge.merge(MoneyStyle),
                 color = if (net >= 0) LocalFinance.current.income else cs.onSurfaceVariant,
@@ -349,6 +358,8 @@ fun Tag(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant)
         text,
         style = MaterialTheme.typography.labelSmall,
         color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)

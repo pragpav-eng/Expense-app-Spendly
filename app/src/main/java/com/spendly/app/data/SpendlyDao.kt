@@ -94,6 +94,7 @@ interface SpendlyDao {
     @Query("DELETE FROM tx_labels WHERE labelId = :labelId") suspend fun clearLabelLinks(labelId: Long)
     @Query("DELETE FROM transactions WHERE accountId = :accountId OR toAccountId = :accountId") suspend fun deleteTransactionsOf(accountId: Long)
     @Query("UPDATE transactions SET categoryId = NULL WHERE categoryId = :categoryId") suspend fun unlinkCategory(categoryId: Long)
+    @Query("UPDATE transactions SET goalId = NULL WHERE goalId = :goalId") suspend fun unlinkGoal(goalId: Long)
     @Query("UPDATE pending_sms SET status = :status WHERE id = :id") suspend fun setSmsStatus(id: Long, status: SmsStatus)
 
     @RoomTransaction

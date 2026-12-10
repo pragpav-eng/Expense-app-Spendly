@@ -121,6 +121,7 @@ fun ManageScreen(nav: NavController, kind: String) {
     val cs = MaterialTheme.colorScheme
     // editing: null = closed, 0L = new, else id
     var editing by remember { mutableStateOf<Long?>(null) }
+    var addMoneyTo by remember { mutableStateOf<com.spendly.app.data.Goal?>(null) }
 
     // Lists whose items tag transactions: "+ New …" lives in the top bar, the bottom adds a transaction.
     val txLinked = kind in setOf(Kinds.PEOPLE, Kinds.PLACES, Kinds.LABELS, Kinds.CATEGORIES)
@@ -144,7 +145,8 @@ fun ManageScreen(nav: NavController, kind: String) {
                     Kinds.BUDGETS -> list(data.budgets, Icons.Rounded.Savings, "No budgets yet", "Set a monthly limit for a category") { b ->
                         val spent = Stats.budgetSpent(b, data.transactions)
                         val p = if (b.limit > 0) spent.toFloat() / b.limit else 0f
-                        ItemCard(Icons.Rounded.Savings, b.color.asColor(), b.name, "${b.period.name.cap()} · ${catNames(b.categoryIds, data.categoryById)}", { editing = b.id }) {
+                        ItemCard(Icons.Rounded.Savings, b.color.asColor(), b.name, "${b.period.name.cap()} · ${catNames(b.categoryIds, data.categoryById)}", { editing = b.id },
+                            onClick = { nav.navigate(com.spendly.app.ui.nav.BudgetDetailRoute(b.id)) }) {
                             Row { MoneyText(spent, Modifier.weight(1f)); Text("of ${money.format(b.limit)}", color = cs.onSurfaceVariant) }
                             ProgressPill(p, if (p > 1f) fin.expense else if (p > 0.8f) fin.warn else b.color.asColor())
                             Text(if (spent <= b.limit) "${money.format(b.limit - spent)} left" else "Over by ${money.format(spent - b.limit)}",
@@ -152,11 +154,19 @@ fun ManageScreen(nav: NavController, kind: String) {
                         }
                     }
                     Kinds.GOALS -> list(data.goals, Icons.Rounded.TrackChanges, "No goals yet", "Save towards a phone, trip or emergency fund") { g ->
-                        val p = if (g.target > 0) g.saved.toFloat() / g.target else 0f
-                        ItemCard(Icons.Rounded.TrackChanges, g.color.asColor(), g.name, g.deadline?.let { "By ${it.fmtFull()}" } ?: "No deadline", { editing = g.id }) {
-                            Row { MoneyText(g.saved, Modifier.weight(1f), color = fin.income); Text("of ${money.format(g.target)}", color = cs.onSurfaceVariant) }
+                        val saved = Stats.goalSaved(g, data.transactions)
+                        val p = if (g.target > 0) saved.toFloat() / g.target else 0f
+                        ItemCard(Icons.Rounded.TrackChanges, g.color.asColor(), g.name, g.deadline?.let { "By ${it.fmtFull()}" } ?: "No deadline", { editing = g.id },
+                            onClick = { nav.navigate(com.spendly.app.ui.nav.GoalDetailRoute(g.id)) }) {
+                            Row { MoneyText(saved, Modifier.weight(1f), color = fin.income); Text("of ${money.format(g.target)}", color = cs.onSurfaceVariant) }
                             ProgressPill(p, g.color.asColor())
-                            Text("${(p * 100).toInt()}% reached", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    if (saved >= g.target) "Goal reached 🎉" else "${(p * 100).toInt()}% · ${money.format(g.target - saved)} to go",
+                                    style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, modifier = Modifier.weight(1f),
+                                )
+                                FilledTonalButton(onClick = { addMoneyTo = g }) { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Text(" Add money") }
+                            }
                         }
                     }
                     Kinds.DEBTS -> {
@@ -165,21 +175,34 @@ fun ManageScreen(nav: NavController, kind: String) {
                             Surface(shape = RoundedCornerShape(24.dp), color = cs.surfaceContainerHigh) {
                                 Column(Modifier.fillMaxWidth().padding(18.dp)) {
                                     Text("Net lend & borrow", style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
-                                    MoneyText(bal, color = if (bal >= 0) fin.income else fin.expense, style = MaterialTheme.typography.headlineSmall)
-                                    Text(if (bal >= 0) "Others owe you" else "You owe others", style = MaterialTheme.typography.bodySmall)
+                                    MoneyText(bal, color = balanceColor(bal), style = MaterialTheme.typography.headlineSmall)
+                                    Text(balanceLabel(bal, "Others owe you", "You owe others").let { if (bal == 0L) "Evens out – what you owe equals what you're owed" else it }, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
                         list(data.debts, Icons.Rounded.CurrencyExchange, "Nothing lent or borrowed", "Track money you lend or borrow") { d ->
                             val paid = Stats.debtPaid(d, data.transactions)
-                            val left = (d.amount - paid).coerceAtLeast(0)
-                            val color = if (d.type == DebtType.LEND) fin.income else fin.expense
-                            ItemCard(Icons.Rounded.Person, color, d.personName, (if (d.type == DebtType.LEND) "You lent" else "You borrowed") + " · " + d.date.fmtFull() + if (d.settled) " · Settled" else "", { editing = d.id }) {
-                                Row { MoneyText(left, Modifier.weight(1f), color = color); Text("of ${money.format(d.amount)}", color = cs.onSurfaceVariant) }
+                            val left = Stats.debtRemaining(d, data.transactions)
+                            val settled = Stats.debtSettled(d, data.transactions)
+                            val lend = d.type == DebtType.LEND
+                            val color = if (lend) fin.income else fin.expense
+                            ItemCard(Icons.Rounded.Person, color, d.personName, (if (lend) "You lent" else "You borrowed") + " · " + d.date.fmtFull() + if (settled) " · Settled ✓" else "", { editing = d.id }) {
+                                Row(verticalAlignment = Alignment.Bottom) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(if (settled) "Fully repaid" else if (lend) "Still owed to you" else "You still owe", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                                        MoneyText(left, color = if (settled) cs.onSurfaceVariant else color, style = MaterialTheme.typography.titleLarge)
+                                    }
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text("Repaid", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                                        Text("${money.format(paid)} of ${money.format(d.amount)}", style = MaterialTheme.typography.titleSmall)
+                                    }
+                                }
                                 ProgressPill(if (d.amount > 0) paid.toFloat() / d.amount else 0f, color)
-                                if (!d.settled) FilledTonalButton(onClick = {
-                                    nav.navigate(TxEditRoute(type = if (d.type == DebtType.LEND) "INCOME" else "EXPENSE", debtId = d.id))
-                                }) { Text(if (d.type == DebtType.LEND) "Record repayment received" else "Record repayment made") }
+                                if (!settled) FilledTonalButton(onClick = {
+                                    // Pre-fill the matching person (if one exists) so the People ledger stays in sync.
+                                    val personId = data.people.firstOrNull { it.name.equals(d.personName, ignoreCase = true) }?.id ?: 0
+                                    nav.navigate(TxEditRoute(type = if (lend) "INCOME" else "EXPENSE", debtId = d.id, personId = personId))
+                                }) { Text(if (lend) "Record repayment received" else "Record repayment made") }
                             }
                         }
                     }
@@ -251,7 +274,9 @@ fun ManageScreen(nav: NavController, kind: String) {
                         listOf(TxType.EXPENSE, TxType.INCOME).forEach { t ->
                             item { Text(t.name.cap(), style = MaterialTheme.typography.titleMedium, color = cs.primary, modifier = Modifier.padding(start = 4.dp, top = 8.dp)) }
                             items(data.categories.filter { it.type == t }, key = { "c${it.id}" }) { c ->
-                                SimpleRow(AppIcons.category(c.icon), c.color.asColor(), c.name, "This month: ${money.format(spend[c.id]?.amount ?: 0)}",
+                                val inBudget = data.budgets.filter { c.id in Stats.budgetCategoryIds(it) }.joinToString { it.name }
+                                SimpleRow(AppIcons.category(c.icon), c.color.asColor(), c.name,
+                                    "This month: ${money.format(spend[c.id]?.amount ?: 0)}" + if (inBudget.isNotEmpty()) " · In budget: $inBudget" else "",
                                     { nav.navigate(SearchRoute(categoryId = c.id, title = c.name)) }) { editing = c.id }
                             }
                         }
@@ -297,6 +322,7 @@ fun ManageScreen(nav: NavController, kind: String) {
     }
 
     editing?.let { id -> EditorDialog(kind, id) { editing = null } }
+    addMoneyTo?.let { g -> GoalMoneyDialog(g, TxType.EXPENSE, Stats.goalSaved(g, data.transactions)) { addMoneyTo = null } }
 }
 
 private fun catNames(ids: String, map: Map<Long, Category>): String =
@@ -308,8 +334,8 @@ private fun <T : Any> LazyListScope.list(items: List<T>, icon: ImageVector, empt
 }
 
 @Composable
-private fun ItemCard(icon: ImageVector, color: Color, title: String, sub: String, onEdit: () -> Unit, body: @Composable () -> Unit) {
-    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+private fun ItemCard(icon: ImageVector, color: Color, title: String, sub: String, onEdit: () -> Unit, onClick: (() -> Unit)? = null, body: @Composable () -> Unit) {
+    Surface(onClick = onClick ?: {}, enabled = onClick != null, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconBadge(icon, color, 40.dp)
@@ -366,7 +392,7 @@ private fun PersonRow(name: String, l: Stats.PersonLedger, onClick: () -> Unit, 
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 com.spendly.app.ui.components.FitText(name, style = MaterialTheme.typography.titleMedium, minFontSize = 12.sp)
-                Text("Gave ${money.compact(l.gave)} · Got back ${money.compact(l.got)}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                Text("Gave ${money.compact(l.gave)} · Received ${money.compact(l.got)}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
             Column(horizontalAlignment = Alignment.End) {
                 MoneyText(kotlin.math.abs(l.balance), color = balanceColor(l.balance), style = MaterialTheme.typography.titleMedium)
@@ -459,7 +485,7 @@ private fun EditorDialog(kind: String, id: Long, close: () -> Unit) {
     fun delete() {
         when (kind) {
             Kinds.BUDGETS -> data.budgets.find { it.id == id }?.let { repo.launch { deleteBudget(it) } }
-            Kinds.GOALS -> data.goals.find { it.id == id }?.let { repo.launch { deleteGoal(it) } }
+            Kinds.GOALS -> data.goals.find { it.id == id }?.let { repo.launch { unlinkGoal(it.id); deleteGoal(it) } }
             Kinds.DEBTS -> data.debts.find { it.id == id }?.let { repo.launch { deleteDebt(it) } }
             Kinds.LOANS -> data.loans.find { it.id == id }?.let { repo.launch { deleteLoan(it) } }
             Kinds.RECURRING -> data.recurring.find { it.id == id }?.let { repo.launch { deleteRecurring(it) } }
@@ -467,7 +493,14 @@ private fun EditorDialog(kind: String, id: Long, close: () -> Unit) {
             Kinds.SPLITS -> data.splitBills.find { it.id == id }?.let { repo.launch { deleteSharesFor(it.id); deleteSplitBill(it) } }
             Kinds.TEMPLATES -> data.templates.find { it.id == id }?.let { repo.launch { deleteTemplate(it) } }
             Kinds.LABELS -> data.labels.find { it.id == id }?.let { repo.launch { clearLabelLinks(it.id); deleteLabel(it) } }
-            Kinds.CATEGORIES -> data.categories.find { it.id == id }?.let { repo.launch { unlinkCategory(it.id); deleteCategory(it) } }
+            Kinds.CATEGORIES -> data.categories.find { it.id == id }?.let { cat ->
+                // Also drop the category from any budget that tracked it, so the budget doesn't silently stop counting.
+                val budgets = data.budgets.filter { cat.id in Stats.budgetCategoryIds(it) }
+                repo.launch {
+                    budgets.forEach { b -> upsertBudget(b.copy(categoryIds = (Stats.budgetCategoryIds(b) - cat.id).joinToString(","))) }
+                    unlinkCategory(cat.id); deleteCategory(cat)
+                }
+            }
             Kinds.PLACES -> data.places.find { it.id == id }?.let { repo.launch { deletePlace(it) } }
             Kinds.PEOPLE -> data.people.find { it.id == id }?.let { repo.launch { deletePerson(it) } }
         }
@@ -486,7 +519,9 @@ private fun EditorDialog(kind: String, id: Long, close: () -> Unit) {
             Kinds.BUDGETS -> {
                 Text("Period", style = MaterialTheme.typography.labelLarge)
                 ChipFlow { listOf(Frequency.WEEKLY, Frequency.MONTHLY, Frequency.YEARLY).forEach { f -> SelectChip(f.name.cap(), freq == f, { freq = f }) } }
-                Text("Categories (none = all)", style = MaterialTheme.typography.labelLarge)
+                Text("Which categories count toward this budget?", style = MaterialTheme.typography.labelLarge)
+                Text("Expenses in these categories reduce the budget automatically. Pick none to count all expenses.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 ChipFlow {
                     data.categories.filter { it.type == TxType.EXPENSE }.forEach { c ->
                         SelectChip(c.name, c.id in cats, { cats = if (c.id in cats) cats - c.id else cats + c.id }, AppIcons.category(c.icon), c.color.asColor())
@@ -495,7 +530,8 @@ private fun EditorDialog(kind: String, id: Long, close: () -> Unit) {
                 ColorPicker(Seed.palette, color) { color = it }
             }
             Kinds.GOALS -> {
-                FilledField(amount2, { amount2 = it }, "Saved so far", keyboard = KeyboardType.Decimal)
+                FilledField(amount2, { amount2 = it }, "Already saved (before using Pana)", keyboard = KeyboardType.Decimal,
+                    supporting = "Optional starting amount. Add new savings with \"Add money\" so they're recorded.")
                 DateRow("Deadline", date) { pickDate = true }
                 ColorPicker(Seed.palette, color) { color = it }
             }

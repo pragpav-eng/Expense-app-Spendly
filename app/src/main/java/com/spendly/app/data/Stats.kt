@@ -80,13 +80,25 @@ object Stats {
             .map { (id, l) -> CatSlice(id?.let { d.categoryById[it] }, l.sumOf { it.amount }, l.size) }
             .sortedByDescending { it.amount }
 
-    fun budgetSpent(b: Budget, txs: List<Transaction>, today: LocalDate = LocalDate.now()): Long {
+    /** Category ids a budget tracks; empty = every expense counts. */
+    fun budgetCategoryIds(b: Budget): Set<Long> = b.categoryIds.split(',').mapNotNull { it.trim().toLongOrNull() }.toSet()
+
+    /** The expenses that count toward a budget in its current period (newest first). */
+    fun budgetTransactions(b: Budget, txs: List<Transaction>, today: LocalDate = LocalDate.now()): List<Transaction> {
         val (from, to) = periodRange(b.period, today)
-        val ids = b.categoryIds.split(',').mapNotNull { it.trim().toLongOrNull() }.toSet()
+        val ids = budgetCategoryIds(b)
         return countable(inRange(txs, from, to))
             .filter { it.type == TxType.EXPENSE && (ids.isEmpty() || it.categoryId in ids) }
-            .sumOf { it.amount }
+            .sortedByDescending { it.timestamp }
     }
+
+    fun budgetSpent(b: Budget, txs: List<Transaction>, today: LocalDate = LocalDate.now()): Long =
+        budgetTransactions(b, txs, today).sumOf { it.amount }
+
+    /** Budgets an expense in this category would count toward (category-specific ones first). */
+    fun budgetsForCategory(categoryId: Long?, budgets: List<Budget>): List<Budget> =
+        budgets.filter { categoryId != null && categoryId in budgetCategoryIds(it) } +
+            budgets.filter { budgetCategoryIds(it).isEmpty() }
 
     fun periodRange(f: Frequency, today: LocalDate): Pair<Long, Long> = when (f) {
         Frequency.DAILY -> today.startMillis() to today.endMillis()
@@ -95,12 +107,25 @@ object Stats {
         Frequency.YEARLY -> today.withDayOfYear(1).startMillis() to today.withDayOfYear(today.lengthOfYear()).endMillis()
     }
 
-    /** Amount repaid on a debt via linked transactions. */
-    fun debtPaid(debt: Debt, txs: List<Transaction>): Long = txs.filter { it.debtId == debt.id }.sumOf { it.amount }
+    /**
+     * Amount repaid on a debt. Only linked transactions moving in the *repayment* direction count:
+     * a loan you gave (LEND) is repaid by money coming back (INCOME); money you borrowed (BORROW)
+     * is repaid by money going out (EXPENSE). The original lend/borrow transaction itself, which
+     * moves the opposite way, is never counted as a repayment.
+     */
+    fun debtPaid(debt: Debt, txs: List<Transaction>): Long {
+        val repaymentType = if (debt.type == DebtType.LEND) TxType.INCOME else TxType.EXPENSE
+        return txs.filter { it.debtId == debt.id && it.type == repaymentType }.sumOf { it.amount }
+    }
+
+    fun debtRemaining(debt: Debt, txs: List<Transaction>): Long = (debt.amount - debtPaid(debt, txs)).coerceAtLeast(0)
+
+    /** Settled when marked so, or fully repaid. */
+    fun debtSettled(debt: Debt, txs: List<Transaction>): Boolean = debt.settled || debtRemaining(debt, txs) == 0L
 
     /** + means people owe you, - means you owe. */
-    fun lendBorrowBalance(d: AppData): Long = d.debts.filter { !it.settled }.sumOf {
-        val left = it.amount - debtPaid(it, d.transactions)
+    fun lendBorrowBalance(d: AppData): Long = d.debts.filter { !debtSettled(it, d.transactions) }.sumOf {
+        val left = debtRemaining(it, d.transactions)
         if (it.type == DebtType.LEND) left else -left
     }
 
@@ -121,6 +146,14 @@ object Stats {
             got = mine.filter { it.type == TxType.INCOME }.sumOf { it.amount },
         )
     }
+
+    /** Contributions (EXPENSE) and withdrawals (INCOME) linked to a goal, newest first. */
+    fun goalMoves(goal: Goal, txs: List<Transaction>): List<Transaction> =
+        txs.filter { it.goalId == goal.id && it.type != TxType.TRANSFER }.sortedByDescending { it.timestamp }
+
+    /** Saved = amount already saved before Pana + contributions − withdrawals (never below zero). */
+    fun goalSaved(goal: Goal, txs: List<Transaction>): Long =
+        (goal.saved + goalMoves(goal, txs).sumOf { if (it.type == TxType.EXPENSE) it.amount else -it.amount }).coerceAtLeast(0)
 
     fun emi(loan: Loan): Long {
         val r = loan.annualRate / 12 / 100

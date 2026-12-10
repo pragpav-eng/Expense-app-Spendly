@@ -157,20 +157,25 @@ fun HomeScreen(nav: NavController, openProfile: () -> Unit) {
         val day = 86_400_000L
         if (data.transactions.size >= 10 && now - settings.lastBackupAt > 14 * day && now > settings.backupSnoozeUntil) item {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.tertiaryContainer) {
-                Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.CloudUpload, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Back up your data", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
-                        Text(
-                            if (settings.lastBackupAt == 0L) "You haven't made a backup yet" else "Last backup ${(now - settings.lastBackupAt) / day} days ago",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        )
+                Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 14.dp, end = 12.dp, bottom = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.CloudUpload, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Back up your data", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                            Text(
+                                if (settings.lastBackupAt == 0L) "You haven't made a backup yet" else "Last backup ${(now - settings.lastBackupAt) / day} days ago",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            )
+                        }
                     }
-                    androidx.compose.material3.TextButton(onClick = { repo.settings { snoozeBackupReminder(now + 7 * day) } }) {
-                        Text("Later", color = MaterialTheme.colorScheme.onTertiaryContainer)
+                    // Buttons get their own row so the message never gets squeezed on small phones.
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        androidx.compose.material3.TextButton(onClick = { repo.settings { snoozeBackupReminder(now + 7 * day) } }) {
+                            Text("Later", color = MaterialTheme.colorScheme.onTertiaryContainer)
+                        }
+                        androidx.compose.material3.FilledTonalButton(onClick = { nav.navigate(com.spendly.app.ui.nav.BackupRoute) }) { Text("Back up now") }
                     }
-                    androidx.compose.material3.FilledTonalButton(onClick = { nav.navigate(com.spendly.app.ui.nav.BackupRoute) }) { Text("Back up") }
                 }
             }
         }
@@ -224,7 +229,12 @@ fun HomeScreen(nav: NavController, openProfile: () -> Unit) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             items(data.budgets, key = { it.id }) { b ->
                                 val spent = Stats.budgetSpent(b, data.transactions)
-                                BudgetRingCard(b.name, spent, b.limit, b.color.asColor()) { nav.navigate(ManageRoute(Kinds.BUDGETS)) }
+                                BudgetRingCard(
+                                    b.name, spent, b.limit, b.color.asColor(),
+                                    onClick = { nav.navigate(com.spendly.app.ui.nav.BudgetDetailRoute(b.id)) },
+                                    // "+" adds an expense pre-set to this budget's category, so it counts here.
+                                    onAdd = { nav.navigate(TxEditRoute(type = "EXPENSE", categoryId = Stats.budgetCategoryIds(b).firstOrNull() ?: 0)) },
+                                )
                             }
                         }
                     }
@@ -302,11 +312,11 @@ private fun Bubble(icon: ImageVector, tint: Color, title: String, sub: String, o
 }
 
 @Composable
-private fun BudgetRingCard(name: String, spent: Long, limit: Long, color: Color, onClick: () -> Unit) {
+private fun BudgetRingCard(name: String, spent: Long, limit: Long, color: Color, onClick: () -> Unit, onAdd: () -> Unit) {
     val fin = LocalFinance.current
     val p = if (limit > 0) spent.toFloat() / limit else 0f
     val c = if (p > 1f) fin.expense else if (p > 0.8f) fin.warn else color
-    Surface(onClick = onClick, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.width(220.dp)) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.width(250.dp)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
                 val track = MaterialTheme.colorScheme.surfaceContainerHighest
@@ -318,10 +328,15 @@ private fun BudgetRingCard(name: String, spent: Long, limit: Long, color: Color,
                 Text("${(p * 100).toInt()}%", style = MaterialTheme.typography.labelMedium.merge(MoneyStyle))
             }
             Spacer(Modifier.width(12.dp))
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 MoneyText(limit - spent, compact = true, style = MaterialTheme.typography.titleMedium, color = if (spent > limit) fin.expense else MaterialTheme.colorScheme.onSurface)
                 Text(if (spent > limit) "over budget" else "left", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Surface(onClick = onAdd, shape = CircleShape, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(36.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Add, "Add expense to $name", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSecondary)
+                }
             }
         }
     }

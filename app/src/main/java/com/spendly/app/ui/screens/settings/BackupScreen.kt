@@ -181,10 +181,10 @@ private fun PasswordDialog(confirm: Boolean, onDismiss: () -> Unit, onOk: (CharA
         title = { Text(if (confirm) "Set backup password" else "Backup password") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(p1, { p1 = it }, label = { Text("Password (min 8 chars)") }, singleLine = true,
+                OutlinedTextField(p1, { p1 = it }, label = { Text("Password (min 8 chars)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                 if (confirm) {
-                    OutlinedTextField(p2, { p2 = it }, label = { Text("Confirm password") }, singleLine = true,
+                    OutlinedTextField(p2, { p2 = it }, label = { Text("Confirm password") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         isError = p2.isNotEmpty() && p1 != p2)
                 }

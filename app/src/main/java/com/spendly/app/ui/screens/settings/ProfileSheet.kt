@@ -133,7 +133,7 @@ fun ProfileSheet(nav: NavController, onDismiss: () -> Unit) {
                     Divider()
                     MenuRow(Icons.Rounded.Dashboard, "Customize home", "Reorder & toggle tiles", onClick = { go(CustomizeRoute) })
                     Divider()
-                    MenuRow(Icons.Rounded.Settings, "Settings & security", "App lock, SMS, categories", onClick = { go(SettingsRoute) })
+                    MenuRow(Icons.Rounded.Settings, "Settings & security", if (com.spendly.app.BuildConfig.SMS_AUTO_DETECT) "App lock, SMS, categories" else "App lock, categories, import", onClick = { go(SettingsRoute) })
                 }
             }
         }

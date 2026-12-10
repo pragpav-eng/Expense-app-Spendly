@@ -289,12 +289,14 @@ fun BarChart(values: List<Long>, labels: List<String>, color: Color, modifier: M
         val slot = size.width / values.size
         val bw = (slot * 0.6f).coerceAtMost(28.dp.toPx())
         values.forEachIndexed { i, v ->
-            val h = (size.height - bottom - 4.dp.toPx()) * (v.toFloat() / max) * anim.value
+            val raw = (size.height - bottom - 4.dp.toPx()) * (v.toFloat() / max) * anim.value
+            // Tiny values still show as a dot, but grow upward from the baseline, never below it.
+            val h = if (v > 0) raw.coerceAtLeast(bw * anim.value) else 0f
             val x = slot * i + (slot - bw) / 2
             drawRoundRect(dim, Offset(x, 0f), Size(bw, size.height - bottom), CornerRadius(bw / 2))
             drawRoundRect(
                 if (highlight == null || highlight == i) color else color.copy(alpha = 0.45f),
-                Offset(x, size.height - bottom - h), Size(bw, h.coerceAtLeast(if (v > 0) bw else 0f)), CornerRadius(bw / 2),
+                Offset(x, size.height - bottom - h), Size(bw, h), CornerRadius(bw / 2),
             )
             labels.getOrNull(i)?.let {
                 val t = measurer.measure(it, TextStyle(fontSize = 10.sp, color = labelColor))

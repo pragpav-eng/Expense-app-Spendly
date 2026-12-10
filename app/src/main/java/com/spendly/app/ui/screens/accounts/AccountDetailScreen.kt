@@ -149,7 +149,15 @@ fun AccountDetailScreen(nav: NavController, id: Long) {
                     shape = RoundedCornerShape(20.dp),
                 )
                 Spacer(Modifier.height(10.dp))
-                PillSegmented(Grouping.entries, grouping, { it.name }, { grouping = it }, Modifier.fillMaxWidth())
+                // Solid, raised bar so the list scrolling underneath never shows through the gaps.
+                androidx.compose.material3.Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    PillSegmented(Grouping.entries, grouping, { it.name }, { grouping = it }, Modifier.fillMaxWidth().padding(6.dp))
+                }
             }
         }
     }

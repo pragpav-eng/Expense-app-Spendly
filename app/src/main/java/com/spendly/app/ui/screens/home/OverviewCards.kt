@@ -157,8 +157,8 @@ private fun Tile(card: HomeCard, nav: NavController, modifier: Modifier, height:
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconBadge(homeCardIcon(card), a, 34.dp, 11.dp)
                 Spacer(Modifier.width(10.dp))
-                com.spendly.app.ui.components.FitText(card.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), minFontSize = 11.sp)
-                Icon(Icons.Rounded.NorthEast, null, Modifier.size(16.dp), tint = cs.onSurfaceVariant)
+                // Shrink to fit, never scroll: a moving title in a small tile looks broken mid-animation.
+                com.spendly.app.ui.components.FitText(card.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), minFontSize = 11.sp, marquee = false)
             }
             content(a)
         }
@@ -195,16 +195,25 @@ fun SmallTile(card: HomeCard, data: AppData, nav: NavController, modifier: Modif
                 MoneyText(open.sumOf { it.amount }, compact = true, style = MaterialTheme.typography.headlineSmall, color = a)
             }
             HomeCard.LEND_BORROW -> {
-                val active = data.debts.filter { !it.settled }
-                val bal = Stats.lendBorrowBalance(data)
-                Caption("${active.count { it.type == DebtType.LEND }} lent · ${active.count { it.type == DebtType.BORROW }} borrowed")
-                MoneyText(bal, compact = true, style = MaterialTheme.typography.headlineSmall, color = if (bal >= 0) fin.income else fin.expense)
-                Caption(if (bal >= 0) "owed to you" else "you owe")
+                val active = data.debts.filter { !Stats.debtSettled(it, data.transactions) }
+                // Show both directions: a net "₹0" when someone owes you and you owe someone else hides both facts.
+                val owedToYou = active.filter { it.type == DebtType.LEND }.sumOf { Stats.debtRemaining(it, data.transactions) }
+                val youOwe = active.filter { it.type == DebtType.BORROW }.sumOf { Stats.debtRemaining(it, data.transactions) }
+                if (active.isEmpty()) { Big("0", "open"); Caption("Nothing lent or borrowed") } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        MoneyText(owedToYou, compact = true, style = MaterialTheme.typography.titleLarge, color = fin.income, modifier = Modifier.weight(1f, false))
+                        Caption("  owed to you")
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        MoneyText(youOwe, compact = true, style = MaterialTheme.typography.titleLarge, color = fin.expense, modifier = Modifier.weight(1f, false))
+                        Caption("  you owe")
+                    }
+                }
             }
             HomeCard.GOALS -> {
                 val g = data.goals.firstOrNull()
                 if (g == null) Big("0", "goals") else {
-                    val p = if (g.target > 0) g.saved.toFloat() / g.target else 0f
+                    val p = if (g.target > 0) Stats.goalSaved(g, data.transactions).toFloat() / g.target else 0f
                     Caption(g.name)
                     Text("${(p * 100).toInt()}%", style = MaterialTheme.typography.headlineSmall.merge(com.spendly.app.ui.theme.MoneyStyle), color = a)
                     Spacer(Modifier.height(6.dp))

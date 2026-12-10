@@ -86,6 +86,8 @@ data class Transaction(
     /** Newline separated file names inside the app-private attachments dir. */
     val attachments: String = "",
     val source: String = "manual",
+    /** Money moved into (EXPENSE) or out of (INCOME) a savings goal. Added in DB version 2. */
+    val goalId: Long? = null,
 )
 
 @Serializable

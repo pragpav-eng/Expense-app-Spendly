@@ -5,6 +5,8 @@ import android.util.Log
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.spendly.app.security.KeyManager
 import net.zetetic.database.sqlcipher.SQLiteDatabase
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
@@ -16,7 +18,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         Loan::class, Recurring::class, Template::class, Asset::class, SplitBill::class,
         SplitShare::class, PendingSms::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class SpendlyDatabase : RoomDatabase() {
@@ -24,6 +26,13 @@ abstract class SpendlyDatabase : RoomDatabase() {
 
     companion object {
         private const val NAME = "spendly.db"
+
+        /** v2: transactions can be linked to a savings goal (contributions / withdrawals). */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE transactions ADD COLUMN goalId INTEGER")
+            }
+        }
         private const val PREFS = "spendly_keys"
         private const val PREF_RAW = "db_raw_key"
 
@@ -47,6 +56,7 @@ abstract class SpendlyDatabase : RoomDatabase() {
             }
             return Room.databaseBuilder(context, SpendlyDatabase::class.java, NAME)
                 .openHelperFactory(SupportOpenHelperFactory(key))
+                .addMigrations(MIGRATION_1_2)
                 .build()
         }
 

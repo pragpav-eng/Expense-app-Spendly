@@ -93,12 +93,13 @@ class DemoBackupGenerator {
             title: String, amount: Long, type: TxType, acc: Long, catName: String?, day: LocalDate, h: Int, m: Int = rnd.nextInt(0, 59),
             to: Long? = null, person: Long? = null, place: Long? = null, debt: Long? = null, loan: Long? = null,
             excluded: Boolean = false, labelIds: List<Long> = emptyList(), note: String = "", source: String = "manual",
+            goal: Long? = null,
         ) {
             if (day.isAfter(today)) return
             val tid = id++
             txs += Transaction(
                 tid, title, amount * 100, type, acc, to, catName?.let { cat(it) }, person, place, debt, loan, note,
-                at(day, h, m), excluded, "", source,
+                at(day, h, m), excluded, "", source, goal,
             )
             labelIds.forEach { txLabels += TxLabel(tid, it) }
         }
@@ -166,6 +167,13 @@ class DemoBackupGenerator {
         tx("Movie tickets for Meera", 700, TxType.EXPENSE, icici, "Entertainment", t.minusDays(13), 18, person = 2)
         tx("Meera returned", 700, TxType.INCOME, paytm, null, t.minusDays(12), 9, person = 2)
         tx("Borrowed from Rahul", 1_500, TxType.INCOME, cash, null, t.minusDays(8), 13, person = 3, debt = 2)
+
+        // Goal contributions / withdrawal (excluded from stats, linked to the goal)
+        tx("Added to Emergency fund", 5_000, TxType.EXPENSE, hdfc, null, t.minusDays(40), 10, excluded = true, source = "goal", goal = 1)
+        tx("Added to Emergency fund", 5_000, TxType.EXPENSE, hdfc, null, t.minusDays(9), 10, excluded = true, source = "goal", goal = 1)
+        tx("Added to New laptop", 8_000, TxType.EXPENSE, sbi, null, t.minusDays(20), 18, excluded = true, source = "goal", goal = 3)
+        tx("Added to Bali trip", 2_500, TxType.EXPENSE, paytm, null, t.minusDays(4), 21, excluded = true, source = "goal", goal = 2)
+        tx("Withdrew from New laptop", 1_000, TxType.INCOME, sbi, null, t.minusDays(2), 12, excluded = true, source = "goal", goal = 3)
 
         // ---------- planning
         val budgets = listOf(

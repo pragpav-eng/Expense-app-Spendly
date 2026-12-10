@@ -143,6 +143,8 @@ fun AppShell() {
             composable<AnalyticsRoute> { AnalyticsScreen(nav) }
             composable<SmsInboxRoute> { SmsInboxScreen(nav) }
             composable<ImportRoute> { com.spendly.app.ui.screens.settings.ImportScreen(nav) }
+            composable<GoalDetailRoute> { com.spendly.app.ui.screens.manage.GoalDetailScreen(nav, it.toRoute<GoalDetailRoute>().id) }
+            composable<BudgetDetailRoute> { com.spendly.app.ui.screens.manage.BudgetDetailScreen(nav, it.toRoute<BudgetDetailRoute>().id) }
             composable<ManageRoute> { ManageScreen(nav, it.toRoute<ManageRoute>().kind) }
         }
 
